@@ -30,6 +30,9 @@ interface NyarisMapProps {
   pickMode: 'origin' | 'destination' | null;
   onMapPick: (coords: [number, number]) => void;
   onSelectLocation: (id: string) => void;
+  currentLocation: [number, number] | null;
+  navigationActive: boolean;
+  activeRouteGeometry: [number, number][];
 }
 
 const CITY_CENTERS: Record<
@@ -59,11 +62,15 @@ export function NyarisMap({
   pickMode,
   onMapPick,
   onSelectLocation,
+  currentLocation,
+  navigationActive,
+  activeRouteGeometry,
 }: NyarisMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const originMarkerRef = useRef<maplibregl.Marker | null>(null);
   const destMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const currentMarkerRef = useRef<maplibregl.Marker | null>(null);
   const pickModeRef = useRef(pickMode);
   const onMapPickRef = useRef(onMapPick);
 
@@ -81,6 +88,7 @@ export function NyarisMap({
       style: 'https://tiles.openfreemap.org/styles/bright',
       center: initial.center,
       zoom: initial.zoom,
+      attributionControl: false,
     });
 
     map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
@@ -349,6 +357,48 @@ export function NyarisMap({
       map.once('load', updateSources);
     }
   }, [features, reports, routes, selectedRouteId]);
+
+
+  // Device location marker and optional camera following for active navigation.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (currentLocation) {
+      if (!currentMarkerRef.current) {
+        const el = document.createElement('div');
+        el.className = 'relative flex h-5 w-5 items-center justify-center rounded-full border-[3px] border-white bg-[#1294ed] shadow-[0_0_0_7px_rgba(18,148,237,.2),0_3px_10px_rgba(15,23,42,.25)]';
+        currentMarkerRef.current = new maplibregl.Marker({ element: el })
+          .setLngLat(currentLocation)
+          .addTo(map);
+      } else {
+        currentMarkerRef.current.setLngLat(currentLocation);
+      }
+
+      if (navigationActive) {
+        const nextPoint = activeRouteGeometry.find((point) => {
+          const dx = point[0] - currentLocation[0];
+          const dy = point[1] - currentLocation[1];
+          return Math.hypot(dx, dy) > 0.00025;
+        });
+        const target = nextPoint || activeRouteGeometry[activeRouteGeometry.length - 1];
+        const bearing = target
+          ? (Math.atan2(target[0] - currentLocation[0], target[1] - currentLocation[1]) * 180) / Math.PI
+          : map.getBearing();
+        map.easeTo({
+          center: currentLocation,
+          zoom: Math.max(map.getZoom(), 16.2),
+          pitch: 48,
+          bearing,
+          duration: 650,
+          essential: true,
+        });
+      }
+    } else if (currentMarkerRef.current) {
+      currentMarkerRef.current.remove();
+      currentMarkerRef.current = null;
+    }
+  }, [currentLocation, navigationActive, activeRouteGeometry]);
 
   // Origin (A) & Destination (B) Markers
   useEffect(() => {

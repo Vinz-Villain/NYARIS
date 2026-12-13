@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -66,12 +66,18 @@ export default function HomePage() {
 
   const [activeSearchField, setActiveSearchField] = useState<'origin' | 'destination' | null>(null);
   const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
+  const [searching, setSearching] = useState(false);
   const [pickMode, setPickMode] = useState<'origin' | 'destination' | null>(null);
 
   const [routes, setRoutes] = useState<EvaluatedRoute[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routingLoading, setRoutingLoading] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
+  const [navigationActive, setNavigationActive] = useState(false);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const watchIdRef = useRef<number | null>(null);
 
   // Load map hazards & road segments
   const fetchMapData = useCallback(async () => {
@@ -120,15 +126,60 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Geocoding search
-  const handleSearchInput = async (field: 'origin' | 'destination', value: string) => {
+  // Geocoding search: debounce input, cancel stale requests, and cache recent queries.
+  const handleSearchInput = (field: 'origin' | 'destination', value: string) => {
     if (field === 'origin') setOriginText(value);
     else setDestText(value);
     setActiveSearchField(field);
+  };
 
-    const res = await fetch(`/api/geocode?q=${encodeURIComponent(value)}`);
-    const json = await res.json();
-    setSuggestions(json.results || []);
+  useEffect(() => {
+    if (!activeSearchField) return;
+    const query = (activeSearchField === 'origin' ? originText : destText).trim();
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      if (query.length > 0 && query.length < 2) {
+        setSuggestions([]);
+        return;
+      }
+      const cacheKey = `nyaris-geocode:${query.toLowerCase()}`;
+      const cached = window.sessionStorage.getItem(cacheKey);
+      if (cached) {
+        setSuggestions(JSON.parse(cached));
+        return;
+      }
+
+      setSearching(true);
+      try {
+        const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+        const json = await res.json();
+        const results = json.results || [];
+        window.sessionStorage.setItem(cacheKey, JSON.stringify(results));
+        setSuggestions(results);
+      } catch (error) {
+        if ((error as Error).name !== 'AbortError') setSuggestions([]);
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    }, query ? 450 : 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [activeSearchField, originText, destText]);
+
+  const selectCurrentLocation = () => {
+    if (currentLocation) {
+      setOriginCoords(currentLocation);
+      setOriginText('Lokasi Saya Saat Ini');
+      calculateRoutes(currentLocation, destCoords, mode);
+      setActiveSearchField(null);
+      setSuggestions([]);
+      return;
+    }
+    locateDevice(false);
+    setActiveSearchField(null);
   };
 
   const selectSuggestion = (item: GeocodeResult) => {
@@ -193,6 +244,59 @@ export default function HomePage() {
     }
   };
 
+
+  const stopNavigation = () => {
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setNavigationActive(false);
+  };
+
+  const locateDevice = (startNavigation = false) => {
+    if (!('geolocation' in navigator)) {
+      setLocationError('Perangkat ini tidak mendukung lokasi saat ini.');
+      return;
+    }
+    setLocationLoading(true);
+    setLocationError(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords: [number, number] = [position.coords.longitude, position.coords.latitude];
+        setCurrentLocation(coords);
+        setOriginCoords(coords);
+        setOriginText('Lokasi Saya Saat Ini');
+        setLocationLoading(false);
+        if (destCoords) calculateRoutes(coords, destCoords, mode);
+        if (startNavigation) {
+          setNavigationActive(true);
+          if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
+          watchIdRef.current = navigator.geolocation.watchPosition(
+            (next) => setCurrentLocation([next.coords.longitude, next.coords.latitude]),
+            () => setLocationError('Lokasi tidak dapat diperbarui. Periksa izin lokasi perangkat.'),
+            { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+          );
+        }
+      },
+      () => {
+        setLocationLoading(false);
+        setLocationError('Izin lokasi ditolak atau lokasi belum tersedia.');
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 12000 }
+    );
+  };
+
+  useEffect(() => () => {
+    if (watchIdRef.current !== null && 'geolocation' in navigator) navigator.geolocation.clearWatch(watchIdRef.current);
+  }, []);
+
+  // Use the device position as the default origin, like a navigation app.
+  useEffect(() => {
+    locateDevice(false);
+    // The location request is intentionally made once on the client after hydration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const visibleReports = reports.filter((r) =>
     hazardFilter === 'all' ? true : r.type === hazardFilter
   );
@@ -217,10 +321,13 @@ export default function HomePage() {
         pickMode={pickMode}
         onMapPick={handleMapPick}
         onSelectLocation={() => {}}
+        currentLocation={currentLocation}
+        navigationActive={navigationActive}
+        activeRouteGeometry={selectedRoute?.geometry || []}
       />
 
       {/* Floating Left Panel (Desktop) / Top Search + Bottom Sheet (Mobile) */}
-      <aside className="absolute inset-x-2 top-2 bottom-2 z-20 flex flex-col justify-between gap-2 pointer-events-none sm:inset-auto sm:top-3 sm:left-3 sm:bottom-3 sm:w-[390px] sm:justify-start sm:gap-3">
+      <aside className="absolute inset-x-2 top-2 bottom-20 z-20 flex flex-col justify-between gap-2 pointer-events-none sm:inset-auto sm:top-3 sm:left-3 sm:bottom-3 sm:w-[390px] sm:justify-start sm:gap-3">
         {/* Search & Inputs Card */}
         <div className="pointer-events-auto rounded-2xl border border-slate-200 bg-white/95 p-3.5 shadow-[0_12px_36px_rgba(15,75,130,.14)] backdrop-blur-xl">
           {/* Travel Mode Selector */}
@@ -340,10 +447,10 @@ export default function HomePage() {
             </div>
 
             {/* Autocomplete Dropdown */}
-            {activeSearchField && suggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-[92px] z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl">
+            {activeSearchField && (suggestions.length > 0 || searching) && (
+              <div className="absolute left-0 right-0 top-[92px] z-30 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl">
                 <div className="flex items-center justify-between px-2 py-1 text-[10px] font-semibold uppercase text-slate-400">
-                  <span>Pilih Lokasi</span>
+                  <span>{searching ? 'Mencari lokasi...' : 'Pilih Lokasi'}</span>
                   <button
                     type="button"
                     onClick={() => setActiveSearchField(null)}
@@ -352,6 +459,21 @@ export default function HomePage() {
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
+                {activeSearchField === 'origin' && (
+                  <button
+                    type="button"
+                    onClick={selectCurrentLocation}
+                    className="mb-1 flex w-full items-center gap-2 rounded-lg bg-blue-50 px-2.5 py-2.5 text-left hover:bg-blue-100"
+                  >
+                    <Crosshair className="h-4 w-4 shrink-0 text-[#1294ed]" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#1294ed]">Lokasi Saya Saat Ini</p>
+                      <p className="text-[11px] text-slate-500">
+                        {currentLocation ? 'Gunakan posisi perangkat sebagai titik asal' : 'Izinkan akses lokasi perangkat'}
+                      </p>
+                    </div>
+                  </button>
+                )}
                 {suggestions.map((item) => (
                   <button
                     key={item.id}
@@ -390,7 +512,7 @@ export default function HomePage() {
                   : `Pilihan Rute (${routes.length})`}
               </span>
             </div>
-            <span className="text-[11px] font-semibold text-emerald-700">
+            <span className="text-[11px] font-semibold text-[#1294ed]">
               {mobileSheetOpen ? 'Tutup' : 'Lihat Rute'}
             </span>
           </button>
@@ -468,6 +590,27 @@ export default function HomePage() {
             </div>
           )}
 
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => locateDevice(false)}
+              disabled={locationLoading}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-bold text-[#1294ed] hover:bg-blue-100 disabled:opacity-60"
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+              {locationLoading ? 'Mencari...' : 'Lokasi Saya'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigationActive ? stopNavigation() : locateDevice(true)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold text-white shadow-sm ${navigationActive ? 'bg-rose-500 hover:bg-rose-600' : 'bg-[#1294ed] hover:bg-[#087fd3]'}`}
+            >
+              <Navigation className="h-3.5 w-3.5" />
+              {navigationActive ? 'Berhenti' : 'Mulai Navigasi'}
+            </button>
+          </div>
+          {locationError && <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-2 text-[11px] text-rose-700">{locationError}</p>}
+
           {/* Selected Route Hazard Details */}
           {selectedRoute && (
             <div className="mt-4 border-t border-slate-200 pt-3">
@@ -516,10 +659,40 @@ export default function HomePage() {
         </div>
       </aside>
 
+      {/* Compact mobile map controls, kept above the bottom navigation. */}
+      <div className="fixed bottom-[6.5rem] left-3 z-30 flex flex-col gap-2 sm:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileSheetOpen(true)}
+          aria-label="Lihat pilihan rute"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-bold text-slate-700 shadow-lg shadow-slate-300/40"
+        >
+          <Navigation className="h-4 w-4 text-[#1294ed]" />
+          <span>Lihat Rute</span>
+        </button>
+        {selectedRoute && (
+          <button
+            type="button"
+            onClick={() => navigationActive ? stopNavigation() : locateDevice(true)}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-white shadow-lg ${navigationActive ? 'bg-rose-500 shadow-rose-200' : 'bg-[#1294ed] shadow-blue-200'}`}
+          >
+            <Navigation className="h-4 w-4" />
+            <span>{navigationActive ? 'Berhenti' : 'Mulai'}</span>
+          </button>
+        )}
+      </div>
+
+      {navigationActive && (
+        <div className="fixed left-1/2 top-3 z-30 -translate-x-1/2 rounded-full bg-[#1294ed] px-4 py-2 text-xs font-bold text-white shadow-lg shadow-blue-300/50">
+          <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-white" />
+          Mode berkendara aktif
+        </div>
+      )}
+
       {/* Mobile Floating Lapor Button */}
       <Link
         href="/lapor"
-        className="fixed bottom-16 right-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-[#1294ed] px-3.5 py-2.5 text-xs font-bold text-white shadow-xl shadow-blue-200 hover:bg-[#087fd3] sm:hidden"
+        className="fixed bottom-24 right-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-[#1294ed] px-3.5 py-2.5 text-xs font-bold text-white shadow-xl shadow-blue-200 hover:bg-[#087fd3] sm:hidden"
       >
         <AlertTriangle className="h-4 w-4" />
         <span>Lapor</span>
