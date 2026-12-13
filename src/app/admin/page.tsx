@@ -42,7 +42,7 @@ export default function AdminPage() {
         status,
         reason:
           status === 'verified'
-            ? 'Diverifikasi moderator untuk masuk perhitungan Exposure Engine'
+            ? 'Diverifikasi moderator untuk tampil di peta & perhitungan rute'
             : 'Ditolak oleh moderator karena informasi kurang lengkap',
       }),
     });
@@ -60,42 +60,42 @@ export default function AdminPage() {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200">
           <ShieldCheck className="h-5 w-5" />
         </div>
         <div>
-          <h1 className="text-xl font-bold text-white">Moderasi Laporan &amp; Analitik Paparan</h1>
-          <p className="text-xs text-slate-400">
-            Perbandingan jumlah insiden mentah vs rasio ternormalisasi, serta antrean verifikasi laporan dengan audit log.
+          <h1 className="text-xl font-bold text-slate-900">Moderasi Laporan &amp; Analitik</h1>
+          <p className="text-xs text-slate-500">
+            Perbandingan insiden mentah vs rasio ternormalisasi serta verifikasi titik rawan.
           </p>
         </div>
       </div>
 
-      {/* Chart: Raw Incidents vs Normalized Rate */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-        <h2 className="mb-1 text-sm font-bold text-white">
+      {/* Chart */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-1 text-sm font-bold text-slate-900">
           Perbandingan Insiden Unik (N) vs Rasio Ternormalisasi (per 10.000 lintasan)
         </h2>
-        <p className="mb-4 text-xs text-slate-400">
-          Lokasi dengan jumlah laporan sama bisa memiliki rasio bahaya yang berbeda jauh setelah dibagi volume lalu lintas.
+        <p className="mb-4 text-xs text-slate-500">
+          Normalisasi membantu sistem menentukan ruas jalan mana yang benar-benar lebih berisiko saat merekomendasikan rute.
         </p>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-              <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
-              <YAxis stroke="#94a3b8" fontSize={11} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <XAxis dataKey="name" stroke="#64748b" fontSize={11} />
+              <YAxis stroke="#64748b" fontSize={11} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#0f172a',
-                  borderColor: '#334155',
+                  backgroundColor: '#ffffff',
+                  borderColor: '#e2e8f0',
                   borderRadius: '0.75rem',
                   fontSize: '12px',
                 }}
               />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
-              <Bar dataKey="Insiden Unik (N)" fill="#38bdf8" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="Rasio / 10k Lintasan" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="Insiden Unik (N)" fill="#0284c7" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="Rasio / 10k Lintasan" fill="#059669" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -103,18 +103,18 @@ export default function AdminPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Moderation Queue */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-8">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-white">Antrean Laporan ({reports.length})</h2>
-            <div className="flex gap-1 rounded-xl border border-slate-700 bg-slate-950 p-1 text-xs">
+            <h2 className="text-sm font-bold text-slate-900">Antrean Laporan ({reports.length})</h2>
+            <div className="flex gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs">
               {(['all', 'pending', 'verified', 'rejected'] as const).map((s) => (
                 <button
                   key={s}
                   onClick={() => setStatusFilter(s)}
                   className={`rounded-lg px-2.5 py-1 capitalize transition ${
                     statusFilter === s
-                      ? 'bg-amber-500 text-slate-950 font-semibold'
-                      : 'text-slate-300 hover:bg-slate-800'
+                      ? 'bg-slate-900 text-white font-semibold'
+                      : 'text-slate-600 hover:bg-slate-200'
                   }`}
                 >
                   {s}
@@ -127,27 +127,27 @@ export default function AdminPage() {
             {reports.map((rep) => (
               <div
                 key={rep.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-white">{rep.locationName}</span>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                    <span className="text-xs font-bold text-slate-900">{rep.locationName}</span>
+                    <span className="rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                       {rep.type} • {rep.mode}
                     </span>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                         rep.status === 'verified'
-                          ? 'bg-emerald-500/15 text-emerald-300'
+                          ? 'bg-emerald-100 text-emerald-700'
                           : rep.status === 'rejected'
-                            ? 'bg-red-500/15 text-red-300'
-                            : 'bg-amber-500/15 text-amber-300'
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-amber-100 text-amber-700'
                       }`}
                     >
                       {rep.status}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-300">{rep.details}</p>
+                  <p className="text-xs text-slate-700">{rep.details}</p>
                   <p className="text-[11px] text-slate-500">
                     Pelapor: {rep.reporterName} • {new Date(rep.occurredAt).toLocaleString('id-ID')}
                   </p>
@@ -156,14 +156,14 @@ export default function AdminPage() {
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     onClick={() => handleModerate(rep.id, 'verified')}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25"
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                   >
                     <Check className="h-3.5 w-3.5" />
                     <span>Verify</span>
                   </button>
                   <button
                     onClick={() => handleModerate(rep.id, 'rejected')}
-                    className="inline-flex items-center gap-1 rounded-lg bg-red-500/15 border border-red-500/30 px-2.5 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/25"
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                   >
                     <X className="h-3.5 w-3.5" />
                     <span>Reject</span>
@@ -175,21 +175,21 @@ export default function AdminPage() {
         </section>
 
         {/* Audit Log */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-4">
-          <h2 className="mb-4 text-sm font-bold text-white">Audit Log Moderasi</h2>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-4">
+          <h2 className="mb-4 text-sm font-bold text-slate-900">Audit Log Moderasi</h2>
           <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
             {actions.map((act) => (
               <div
                 key={act.id}
-                className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs"
+                className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"
               >
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span className="font-semibold text-slate-200">{act.actorName}</span>
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span className="font-semibold text-slate-800">{act.actorName}</span>
                   <span>{new Date(act.createdAt).toLocaleTimeString('id-ID')}</span>
                 </div>
-                <p className="mt-1 text-slate-300">
-                  <span className="font-mono text-amber-400">{act.entityId}</span>: {act.oldState}{' '}
-                  &rarr; <strong>{act.newState}</strong>
+                <p className="mt-1 text-slate-700">
+                  <span className="font-mono font-semibold text-emerald-700">{act.entityId}</span>:{' '}
+                  {act.oldState} &rarr; <strong>{act.newState}</strong>
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">{act.reason}</p>
               </div>

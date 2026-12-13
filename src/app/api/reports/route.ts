@@ -73,10 +73,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Lokasi tidak ditemukan.' }, { status: 404 });
     }
 
-    const coords: [number, number] =
+    let coords: [number, number] =
       location.targetKind === 'intersection'
         ? location.coordinates
         : location.coordinates[Math.floor(location.coordinates.length / 2)];
+
+    // Snap coordinates to the nearest actual road lane via OSRM
+    try {
+      const snapRes = await fetch(
+        `https://router.project-osrm.org/nearest/v1/driving/${coords[0]},${coords[1]}`,
+        { signal: AbortSignal.timeout(3000) }
+      );
+      if (snapRes.ok) {
+        const snapData = await snapRes.json();
+        if (snapData.code === 'Ok' && snapData.waypoints?.[0]?.location) {
+          coords = snapData.waypoints[0].location as [number, number];
+        }
+      }
+    } catch {
+      // keep fallback coordinates if OSRM is unreachable
+    }
 
     const newReport: TrafficReport = {
       id: `rep-${Date.now().toString(36)}`,

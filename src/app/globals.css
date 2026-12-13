@@ -1,32 +1,11 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
-:root {
-  --background: #020617;
-  --foreground: #f1f5f9;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-}
-
-.maplibregl-popup-content {
-  background: #0f172a !important;
-  color: #f1f5f9 !important;
-  border: 1px solid #334155 !important;
-  border-radius: 0.75rem !important;
-  padding: 0.75rem !important;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.5) !important;
-}
-
-.maplibregl-popup-tip {
-  border-top-color: #0f172a !important;
-}
+:root { --background: #eef8ff; --foreground: #101828; }
+@theme inline { --color-background: var(--background); --color-foreground: var(--foreground); --font-sans: var(--font-geist-sans); --font-mono: var(--font-geist-mono); }
+* { box-sizing: border-box; }
+html { background: var(--background); }
+body { background: var(--background); color: var(--foreground); }
+button, input, select, textarea { font: inherit; }
+.maplibregl-popup-content { background:#fff!important;color:#0f172a!important;border:1px solid #dbeafe!important;border-radius:1rem!important;padding:.875rem!important;box-shadow:0 10px 25px -5px rgb(15 23 42 / .18)!important;max-width:280px!important; }
+.maplibregl-popup-tip { border-top-color:#fff!important; }

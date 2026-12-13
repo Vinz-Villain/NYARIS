@@ -3,410 +3,562 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
   AlertTriangle,
-  ArrowRight,
+  ArrowUpDown,
+  Bike,
+  Car,
   CheckCircle2,
-  Database,
-  Filter,
-  Info,
+  Crosshair,
+  Footprints,
+  Loader2,
   MapPin,
-  ShieldAlert,
+  Navigation,
+  Search,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
-import { NyarisMap } from '@/components/NyarisMap';
+import { MapFeature, NyarisMap } from '@/components/NyarisMap';
 import { AggregateMetric, TrafficReport, TransportMode } from '@/lib/types';
 
-interface MapApiResponse {
-  features: {
-    type: 'Feature';
+interface GeocodeResult {
+  id: string;
+  label: string;
+  subtitle: string;
+  coordinates: [number, number];
+}
+
+interface EvaluatedRoute {
+  id: string;
+  label: string;
+  isRecommended: boolean;
+  badge: string;
+  mode: TransportMode;
+  distanceKm: number;
+  durationMin: number;
+  geometry: [number, number][];
+  hazardHits: {
     id: string;
-    properties: AggregateMetric;
-    geometry:
-      | { type: 'LineString'; coordinates: [number, number][] }
-      | { type: 'Point'; coordinates: [number, number] };
+    type: string;
+    category: string;
+    locationName: string;
+    details: string;
+    coordinates: [number, number];
   }[];
-  metrics: AggregateMetric[];
-  reports: TrafficReport[];
-  summary: {
-    totalLocations: number;
-    availableLocations: number;
-    unknownLocations: number;
-    totalVerifiedIncidents: number;
-    totalReports: number;
-  };
+  hazardCount: number;
+  riskScore: number;
+  coveragePercent: number;
+  maxRate: number | null;
+  disclaimer: string;
 }
 
 export default function HomePage() {
   const [city, setCity] = useState<'all' | 'Sidoarjo' | 'Semarang'>('Sidoarjo');
-  const [mode, setMode] = useState<TransportMode>('all');
-  const [reportType, setReportType] = useState<'all' | 'near_miss' | 'crash'>('all');
-  const [data, setData] = useState<MapApiResponse | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>('seg-sda-gedangan');
-  const [loading, setLoading] = useState(true);
+  const [hazardFilter, setHazardFilter] = useState<'all' | 'crash' | 'near_miss' | 'hazard'>('all');
+  const [features, setFeatures] = useState<MapFeature[]>([]);
+  const [reports, setReports] = useState<TrafficReport[]>([]);
 
+  // Google Maps style Origin A -> Destination B state
+  const [originText, setOriginText] = useState('Bundaran Waru, Sidoarjo');
+  const [destText, setDestText] = useState('Alun-Alun Sidoarjo');
+  const [originCoords, setOriginCoords] = useState<[number, number] | null>([112.7292, -7.3529]);
+  const [destCoords, setDestCoords] = useState<[number, number] | null>([112.7176, -7.4455]);
+  const [mode, setMode] = useState<TransportMode>('motor');
+
+  const [activeSearchField, setActiveSearchField] = useState<'origin' | 'destination' | null>(null);
+  const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
+  const [pickMode, setPickMode] = useState<'origin' | 'destination' | null>(null);
+
+  const [routes, setRoutes] = useState<EvaluatedRoute[]>([]);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const [routingLoading, setRoutingLoading] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+
+  // Load map hazards & road segments
   const fetchMapData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ city, mode, type: reportType });
-      const res = await fetch(`/api/map?${params.toString()}`);
-      const json: MapApiResponse = await res.json();
-      setData(json);
-      if (json.metrics.length > 0 && !json.metrics.some((m) => m.targetId === selectedId)) {
-        setSelectedId(json.metrics[0].targetId);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [city, mode, reportType, selectedId]);
+    const params = new URLSearchParams({ city: 'all', mode: 'all', type: 'all' });
+    const res = await fetch(`/api/map?${params.toString()}`);
+    const json = await res.json();
+    setFeatures(json.features || []);
+    setReports(json.reports || []);
+  }, []);
 
   useEffect(() => {
     fetchMapData();
   }, [fetchMapData]);
 
-  const selectedMetric =
-    data?.metrics.find((m) => m.targetId === selectedId) ?? data?.metrics[0] ?? null;
+  // Calculate routes A -> B
+  const calculateRoutes = useCallback(
+    async (orig: [number, number] | null, dest: [number, number] | null, travelMode: TransportMode) => {
+      if (!orig || !dest) return;
+      setRoutingLoading(true);
+      try {
+        const res = await fetch('/api/routes/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            origin: orig,
+            destination: dest,
+            mode: travelMode,
+          }),
+        });
+        const json = await res.json();
+        const loaded: EvaluatedRoute[] = json.routes || [];
+        setRoutes(loaded);
+        if (loaded.length > 0) {
+          setSelectedRouteId(loaded[0].id);
+        }
+      } finally {
+        setRoutingLoading(false);
+      }
+    },
+    []
+  );
 
-  const selectedReports =
-    data?.reports.filter((r) => r.targetId === selectedMetric?.targetId) ?? [];
+  // Initial route on load
+  useEffect(() => {
+    calculateRoutes(originCoords, destCoords, mode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Geocoding search
+  const handleSearchInput = async (field: 'origin' | 'destination', value: string) => {
+    if (field === 'origin') setOriginText(value);
+    else setDestText(value);
+    setActiveSearchField(field);
+
+    const res = await fetch(`/api/geocode?q=${encodeURIComponent(value)}`);
+    const json = await res.json();
+    setSuggestions(json.results || []);
+  };
+
+  const selectSuggestion = (item: GeocodeResult) => {
+    if (activeSearchField === 'origin') {
+      setOriginText(item.label);
+      setOriginCoords(item.coordinates);
+      calculateRoutes(item.coordinates, destCoords, mode);
+    } else if (activeSearchField === 'destination') {
+      setDestText(item.label);
+      setDestCoords(item.coordinates);
+      calculateRoutes(originCoords, item.coordinates, mode);
+    }
+    setActiveSearchField(null);
+    setSuggestions([]);
+  };
+
+  const handleMapPick = (coords: [number, number]) => {
+    const label = `${coords[1].toFixed(4)}, ${coords[0].toFixed(4)}`;
+    if (pickMode === 'origin') {
+      setOriginCoords(coords);
+      setOriginText(`Pin Peta (${label})`);
+      calculateRoutes(coords, destCoords, mode);
+    } else if (pickMode === 'destination') {
+      setDestCoords(coords);
+      setDestText(`Pin Peta (${label})`);
+      calculateRoutes(originCoords, coords, mode);
+    }
+    setPickMode(null);
+  };
+
+  const handleSwap = () => {
+    const nextOrigText = destText;
+    const nextDestText = originText;
+    const nextOrigCoords = destCoords;
+    const nextDestCoords = originCoords;
+    setOriginText(nextOrigText);
+    setDestText(nextDestText);
+    setOriginCoords(nextOrigCoords);
+    setDestCoords(nextDestCoords);
+    calculateRoutes(nextOrigCoords, nextDestCoords, mode);
+  };
+
+  const applyPreset = (preset: 'sidoarjo' | 'semarang') => {
+    if (preset === 'sidoarjo') {
+      setCity('Sidoarjo');
+      setOriginText('Bundaran Waru, Sidoarjo');
+      setDestText('Alun-Alun Sidoarjo');
+      const o: [number, number] = [112.7292, -7.3529];
+      const d: [number, number] = [112.7176, -7.4455];
+      setOriginCoords(o);
+      setDestCoords(d);
+      calculateRoutes(o, d, mode);
+    } else {
+      setCity('Semarang');
+      setOriginText('Politeknik Negeri Semarang (Polines)');
+      setDestText('Simpang Lima Semarang');
+      const o: [number, number] = [110.4342, -7.0519];
+      const d: [number, number] = [110.4235, -6.9904];
+      setOriginCoords(o);
+      setDestCoords(d);
+      calculateRoutes(o, d, mode);
+    }
+  };
+
+  const visibleReports = reports.filter((r) =>
+    hazardFilter === 'all' ? true : r.type === hazardFilter
+  );
+
+  const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? routes[0] ?? null;
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6">
-      {/* Top Hero & Filter Bar */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-lg font-bold text-white sm:text-xl">
-            Peta Risiko & Normalisasi Paparan Lalu Lintas
-          </h1>
-          <p className="text-xs text-slate-400 sm:text-sm">
-            Mengukur rasio insiden hampir celaka terhadap volume kendaraan — bukan sekadar jumlah laporan mentah.
-          </p>
-        </div>
+    <div className="relative h-[calc(100dvh-57px)] sm:h-[calc(100dvh-65px)] w-full overflow-hidden">
+      {/* Full-Screen Interactive Map */}
+      <NyarisMap
+        features={features}
+        reports={visibleReports}
+        cityFocus={city}
+        routes={routes.map((r) => ({
+          id: r.id,
+          isRecommended: r.isRecommended,
+          geometry: r.geometry,
+        }))}
+        selectedRouteId={selectedRouteId}
+        origin={originCoords}
+        destination={destCoords}
+        pickMode={pickMode}
+        onMapPick={handleMapPick}
+        onSelectLocation={() => {}}
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-950 p-1 text-xs">
-            {(['Sidoarjo', 'Semarang', 'all'] as const).map((c) => (
-              <button
-                key={c}
-                onClick={() => setCity(c)}
-                className={`rounded-lg px-2.5 py-1.5 font-medium transition ${
-                  city === c
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-300 hover:bg-slate-800'
-                }`}
-              >
-                {c === 'all' ? 'Semua Kota' : c}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs">
-            <Filter className="h-3.5 w-3.5 text-slate-400" />
-            <select
-              value={mode}
-              onChange={(e) => setMode(e.target.value as TransportMode)}
-              className="bg-transparent text-slate-200 outline-none"
-              aria-label="Filter Moda"
-            >
-              <option value="all" className="bg-slate-900">Semua Moda</option>
-              <option value="motor" className="bg-slate-900">Sepeda Motor</option>
-              <option value="car" className="bg-slate-900">Mobil</option>
-              <option value="pedestrian" className="bg-slate-900">Pejalan Kaki</option>
-              <option value="bicycle" className="bg-slate-900">Sepeda</option>
-            </select>
-          </div>
-
-          <select
-            value={reportType}
-            onChange={(e) => setReportType(e.target.value as 'all' | 'near_miss' | 'crash')}
-            className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none"
-            aria-label="Filter Tipe Kejadian"
-          >
-            <option value="all" className="bg-slate-900">Near Miss &amp; Kecelakaan</option>
-            <option value="near_miss" className="bg-slate-900">Hanya Near Miss</option>
-            <option value="crash" className="bg-slate-900">Hanya Kecelakaan</option>
-          </select>
-
-          <Link
-            href="/lapor"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition"
-          >
-            <AlertTriangle className="h-3.5 w-3.5" />
-            <span>Lapor Kejadian</span>
-          </Link>
-        </div>
-      </section>
-
-      {/* KPI Summary Cards */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-          <p className="text-[11px] font-medium text-slate-400">Lokasi Terpantau</p>
-          <p className="mt-1 text-2xl font-bold text-white">
-            {data?.summary.totalLocations ?? '-'}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Segmen &amp; Simpang</p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-          <p className="text-[11px] font-medium text-slate-400">Metrik Terukur (AVAILABLE)</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-400">
-            {data?.summary.availableLocations ?? '-'}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Memiliki data paparan</p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-          <p className="text-[11px] font-medium text-slate-400">Data Kurang (UNKNOWN)</p>
-          <p className="mt-1 text-2xl font-bold text-slate-300">
-            {data?.summary.unknownLocations ?? '-'}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Tidak diklaim aman</p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-          <p className="text-[11px] font-medium text-slate-400">Insiden Unik Terverifikasi</p>
-          <p className="mt-1 text-2xl font-bold text-amber-400">
-            {data?.summary.totalVerifiedIncidents ?? '-'}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Setelah deduplikasi 15m/50m</p>
-        </div>
-      </section>
-
-      {/* Main Split: Map + Transparency Detail Drawer */}
-      <section className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="min-h-[480px] lg:col-span-7 xl:col-span-8">
-          <NyarisMap
-            features={data?.features ?? []}
-            reports={data?.reports ?? []}
-            cityFocus={city}
-            selectedLocationId={selectedId}
-            onSelectLocation={setSelectedId}
-          />
-        </div>
-
-        {/* Detail Drawer */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 lg:col-span-5 xl:col-span-4">
-          {loading && !selectedMetric ? (
-            <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
-              Memuat data peta...
-            </div>
-          ) : selectedMetric ? (
-            <>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-300">
-                      {selectedMetric.city} •{' '}
-                      {selectedMetric.targetKind === 'segment' ? 'Segmen Jalan' : 'Simpang'}
-                    </span>
-                    {selectedMetric.hasSimulationData && (
-                      <span className="rounded-md bg-indigo-500/20 border border-indigo-500/40 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
-                        Estimasi / Simulasi
-                      </span>
-                    )}
-                  </div>
-                  <h2 className="mt-1.5 text-base font-bold text-white">
-                    {selectedMetric.locationName}
-                  </h2>
-                </div>
-              </div>
-
-              {/* Rate Card */}
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-400">Rasio Ternormalisasi</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      selectedMetric.status === 'AVAILABLE'
-                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-slate-700/50 text-slate-300 border border-slate-600'
+      {/* Floating Left Panel (Desktop) / Top Search + Bottom Sheet (Mobile) */}
+      <aside className="absolute inset-x-2 top-2 bottom-2 z-20 flex flex-col justify-between gap-2 pointer-events-none sm:inset-auto sm:top-3 sm:left-3 sm:bottom-3 sm:w-[390px] sm:justify-start sm:gap-3">
+        {/* Search & Inputs Card */}
+        <div className="pointer-events-auto rounded-2xl border border-slate-200 bg-white/95 p-3.5 shadow-[0_12px_36px_rgba(15,75,130,.14)] backdrop-blur-xl">
+          {/* Travel Mode Selector */}
+          <div className="mb-3 flex items-center justify-between gap-1">
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 w-full justify-between">
+              {(
+                [
+                  { id: 'motor', label: 'Motor', icon: Bike },
+                  { id: 'car', label: 'Mobil', icon: Car },
+                  { id: 'pedestrian', label: 'Jalan', icon: Footprints },
+                ] as const
+              ).map((m) => {
+                const Icon = m.icon;
+                const active = mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setMode(m.id);
+                      calculateRoutes(originCoords, destCoords, m.id);
+                    }}
+                    className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-500 hover:text-slate-900'
                     }`}
                   >
-                    {selectedMetric.status} • {selectedMetric.coverage}
-                  </span>
-                </div>
-
-                {selectedMetric.status === 'AVAILABLE' && selectedMetric.rate !== null ? (
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-amber-400">
-                      {selectedMetric.rate}
-                    </span>
-                    <span className="text-xs text-slate-400">per 10.000 lintasan</span>
-                  </div>
-                ) : (
-                  <div className="mt-2 flex items-start gap-2 rounded-lg bg-slate-900 p-2.5 text-xs text-slate-300">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                    <span>
-                      Rasio bernilai <strong>null (UNKNOWN)</strong> karena volume lalu lintas belum tercatat. Ketiadaan data tidak berarti jalan ini aman.
-                    </span>
-                  </div>
-                )}
-
-                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-800 pt-3 text-center">
-                  <div>
-                    <p className="text-[10px] text-slate-400">Insiden Unik (N)</p>
-                    <p className="text-sm font-bold text-white">{selectedMetric.nCount}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400">Volume (V)</p>
-                    <p className="text-sm font-bold text-white">
-                      {selectedMetric.vExposure !== null
-                        ? selectedMetric.vExposure.toLocaleString('id-ID')
-                        : 'Null'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400">Bahaya Aktif</p>
-                    <p className="text-sm font-bold text-yellow-400">
-                      {selectedMetric.hazardCount}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Transparency / Source Metadata */}
-              <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3 text-xs">
-                <div className="flex items-center gap-1.5 font-semibold text-slate-200">
-                  <Database className="h-3.5 w-3.5 text-amber-400" />
-                  <span>Transparansi Sumber &amp; Periode</span>
-                </div>
-                <p className="mt-1 text-slate-400">Periode: {selectedMetric.period}</p>
-                <p className="mt-0.5 text-slate-400">
-                  Sumber:{' '}
-                  {selectedMetric.sourceLabels.length > 0
-                    ? selectedMetric.sourceLabels.join('; ')
-                    : 'Belum ada sesi hitung'}
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  Metode Engine v{selectedMetric.methodVersion} • Deduplikasi 15 menit / 50m
-                </p>
-              </div>
-
-              {/* Recent Reports at this location */}
-              <div className="flex flex-1 flex-col gap-2 overflow-hidden">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Laporan di Lokasi Ini ({selectedReports.length})
-                  </h3>
-                  <Link
-                    href={`/lapor?targetId=${selectedMetric.targetId}`}
-                    className="text-xs font-medium text-amber-400 hover:underline"
-                  >
-                    + Tambah Laporan
-                  </Link>
-                </div>
-
-                <div className="max-h-52 space-y-2 overflow-y-auto pr-1">
-                  {selectedReports.length === 0 ? (
-                    <p className="text-xs text-slate-500">Belum ada laporan pada filter ini.</p>
-                  ) : (
-                    selectedReports.map((rep) => (
-                      <div
-                        key={rep.id}
-                        className="rounded-lg border border-slate-800 bg-slate-950/80 p-2.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-200">{rep.category}</span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                              rep.status === 'verified'
-                                ? 'bg-emerald-500/15 text-emerald-300'
-                                : 'bg-amber-500/15 text-amber-300'
-                            }`}
-                          >
-                            {rep.status}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-slate-400">{rep.details}</p>
-                        <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-500">
-                          <span>Moda: {rep.mode}</span>
-                          <span>{new Date(rep.occurredAt).toLocaleDateString('id-ID')}</span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </>
-          ) : null}
-        </div>
-      </section>
-
-      {/* Why Normalization Matters (Educational Strip) */}
-      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-800 bg-slate-900/50 p-4 md:grid-cols-3">
-        <div className="flex items-start gap-3">
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-400" />
-          <div className="text-xs">
-            <p className="font-semibold text-white">Mengapa Tidak Pakai Jumlah Mentah?</p>
-            <p className="mt-1 text-slate-400">
-              Bundaran Waru punya volume sangat padat (140.000 lintasan), sedangkan Jl. Raya Gedangan lebih kecil (28.000). Normalisasi menunjukkan risiko relatif per pengendara.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-start gap-3">
-          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
-          <div className="text-xs">
-            <p className="font-semibold text-white">Tanpa Klaim &ldquo;Rute Aman&rdquo;</p>
-            <p className="mt-1 text-slate-400">
-              Lokasi tanpa data ditandai <strong>UNKNOWN</strong> abu-abu, bukan hijau aman, untuk mencegah pengguna salah mengambil keputusan.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-          <div className="flex items-start gap-2.5 text-xs">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-            <div>
-              <p className="font-semibold text-white">Ingin Uji Lokasi Lain?</p>
-              <p className="text-slate-400">Pilih kota di atas atau buka Route Preview.</p>
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-          <Link
-            href="/rute"
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
-          >
-            <span>Rute</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </section>
 
-      {/* Quick Location List for Easy Access */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
-        <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-          <MapPin className="h-3.5 w-3.5 text-amber-400" />
-          <span>Daftar Lokasi Pilot ({data?.metrics.length ?? 0})</span>
-        </h3>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {data?.metrics.map((m) => (
-            <button
-              key={m.targetId}
-              onClick={() => setSelectedId(m.targetId)}
-              className={`flex items-center justify-between rounded-xl border p-3 text-left transition ${
-                selectedId === m.targetId
-                  ? 'border-amber-500 bg-amber-500/10'
-                  : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'
-              }`}
-            >
-              <div className="min-w-0 pr-2">
-                <p className="truncate text-xs font-semibold text-white">{m.locationName}</p>
-                <p className="text-[11px] text-slate-400">
-                  {m.city} • N={m.nCount} • V=
-                  {m.vExposure !== null ? m.vExposure.toLocaleString('id-ID') : 'Null'}
-                </p>
-              </div>
-              <span
-                className={`shrink-0 rounded-lg px-2 py-1 text-xs font-bold ${
-                  m.status === 'UNKNOWN'
-                    ? 'bg-slate-800 text-slate-300'
-                    : (m.rate ?? 0) >= 0.8
-                      ? 'bg-red-500/20 text-red-300'
-                      : (m.rate ?? 0) >= 0.3
-                        ? 'bg-amber-500/20 text-amber-300'
-                        : 'bg-emerald-500/20 text-emerald-300'
+          {/* Origin A & Destination B Inputs */}
+          <div className="relative space-y-2">
+            {/* Origin A */}
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 focus-within:border-[#1294ed] focus-within:bg-white">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">
+                A
+              </span>
+              <input
+                type="text"
+                value={originText}
+                onFocus={() => handleSearchInput('origin', originText)}
+                onChange={(e) => handleSearchInput('origin', e.target.value)}
+                placeholder="Cari lokasi asal (Titik A)..."
+                className="w-full bg-transparent text-xs font-medium text-slate-900 outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setPickMode(pickMode === 'origin' ? null : 'origin')}
+                title="Pilih Titik A di peta"
+                className={`rounded-lg p-1.5 transition ${
+                  pickMode === 'origin'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700'
                 }`}
               >
-                {m.status === 'AVAILABLE' && m.rate !== null ? `${m.rate}` : 'UNKNOWN'}
+                <Crosshair className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {/* Destination B */}
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 focus-within:border-rose-500 focus-within:bg-white">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white">
+                B
               </span>
+              <input
+                type="text"
+                value={destText}
+                onFocus={() => handleSearchInput('destination', destText)}
+                onChange={(e) => handleSearchInput('destination', e.target.value)}
+                placeholder="Cari tujuan (Titik B)..."
+                className="w-full bg-transparent text-xs font-medium text-slate-900 outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setPickMode(pickMode === 'destination' ? null : 'destination')}
+                title="Pilih Titik B di peta"
+                className={`rounded-lg p-1.5 transition ${
+                  pickMode === 'destination'
+                    ? 'bg-rose-600 text-white'
+                    : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700'
+                }`}
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {/* Swap & Search Button Row */}
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleSwap}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <ArrowUpDown className="h-3.5 w-3.5" />
+                <span>Tukar A/B</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => calculateRoutes(originCoords, destCoords, mode)}
+                disabled={routingLoading || !originCoords || !destCoords}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1294ed] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#087fd3] disabled:opacity-50"
+              >
+                {routingLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Search className="h-3.5 w-3.5" />
+                )}
+                <span>Cari Rute Minim Titik Rawan</span>
+              </button>
+            </div>
+
+            {/* Autocomplete Dropdown */}
+            {activeSearchField && suggestions.length > 0 && (
+              <div className="absolute left-0 right-0 top-[92px] z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl">
+                <div className="flex items-center justify-between px-2 py-1 text-[10px] font-semibold uppercase text-slate-400">
+                  <span>Pilih Lokasi</span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSearchField(null)}
+                    className="text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {suggestions.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectSuggestion(item)}
+                    className="flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-slate-100"
+                  >
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-900">{item.label}</p>
+                      <p className="truncate text-[11px] text-slate-500">{item.subtitle}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Route Comparison & Hazard Avoidance Results (Collapsible Bottom Sheet on Mobile) */}
+        <div
+          className={`pointer-events-auto flex flex-col rounded-2xl border border-blue-100 bg-white/95 shadow-[0_12px_36px_rgba(15,75,130,.14)] backdrop-blur-xl transition-all sm:flex-1 sm:overflow-y-auto sm:p-3.5 ${
+            mobileSheetOpen ? 'max-h-[52vh] overflow-y-auto p-3.5' : 'p-2.5 sm:max-h-none'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setMobileSheetOpen((v) => !v)}
+            className="flex w-full items-center justify-between text-left sm:hidden"
+          >
+            <div className="flex items-center gap-2">
+              <Navigation className="h-4 w-4 text-[#1294ed]" />
+              <span className="text-xs font-bold text-slate-900">
+                {selectedRoute
+                  ? `${selectedRoute.durationMin} mnt • ${selectedRoute.hazardCount} Titik Rawan`
+                  : `Pilihan Rute (${routes.length})`}
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold text-emerald-700">
+              {mobileSheetOpen ? 'Tutup' : 'Lihat Rute'}
+            </span>
+          </button>
+
+          <div className={`${mobileSheetOpen ? 'mt-3 block' : 'hidden sm:block'}`}>
+            <div className="mb-2.5 flex items-center justify-between">
+              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <Navigation className="h-3.5 w-3.5 text-[#1294ed]" />
+                <span>Pilihan Rute ({routes.length})</span>
+              </h2>
+              {selectedRoute && (
+                <span className="text-[11px] font-medium text-slate-500">
+                  Cakupan data: {selectedRoute.coveragePercent}%
+                </span>
+              )}
+            </div>
+
+          {routingLoading ? (
+            <div className="flex items-center justify-center py-8 text-xs text-slate-500">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#1294ed]" />
+              Menghitung rute &amp; memindai titik rawan...
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {routes.map((route) => {
+                const isSelected = route.id === selectedRouteId;
+                return (
+                  <button
+                    key={route.id}
+                    type="button"
+                    onClick={() => setSelectedRouteId(route.id)}
+                    className={`w-full rounded-xl border p-3 text-left transition ${
+                      isSelected
+                        ? route.isRecommended
+                          ? 'border-[#1294ed] bg-blue-50/70 ring-1 ring-[#1294ed]'
+                          : 'border-sky-400 bg-sky-50/60 ring-1 ring-sky-400'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          route.isRecommended
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-rose-100 text-rose-700'
+                        }`}
+                      >
+                        {route.isRecommended ? (
+                          <ShieldCheck className="h-3 w-3" />
+                        ) : (
+                          <AlertTriangle className="h-3 w-3" />
+                        )}
+                        {route.badge}
+                      </span>
+                      <span className="text-xs font-bold text-slate-900">
+                        {route.durationMin} mnt • {route.distanceKm} km
+                      </span>
+                    </div>
+
+                    <p className="mt-1.5 text-xs font-bold text-slate-900">{route.label}</p>
+
+                    <div className="mt-1.5 flex items-center gap-3 text-[11px] text-slate-600">
+                      <span>
+                        Titik Rawan: <strong>{route.hazardCount}</strong>
+                      </span>
+                      {route.maxRate !== null && (
+                        <span>
+                          Rasio Maks: <strong>{route.maxRate}/10k</strong>
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Selected Route Hazard Details */}
+          {selectedRoute && (
+            <div className="mt-4 border-t border-slate-200 pt-3">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Titik Rawan di Sepanjang Rute Terpilih
+              </p>
+              {selectedRoute.hazardHits.length === 0 ? (
+                <div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-2.5 text-xs text-emerald-800">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1294ed]" />
+                  <span>
+                    Tidak ada titik kecelakaan atau near-miss tercatat di rute ini. Tetap waspada dan patuhi rambu.
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {selectedRoute.hazardHits.map((hit) => (
+                    <div
+                      key={hit.id}
+                      className="rounded-xl border border-rose-200 bg-rose-50/70 p-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-rose-900">{hit.category}</span>
+                        <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                          {hit.type === 'crash'
+                            ? 'Kecelakaan'
+                            : hit.type === 'hazard'
+                              ? 'Bahaya'
+                              : 'Near Miss'}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] font-medium text-slate-700">
+                        {hit.locationName}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-600">{hit.details}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <p className="mt-3 text-[10px] leading-relaxed text-slate-400">
+                {selectedRoute.disclaimer}
+              </p>
+            </div>
+          )}
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Floating Lapor Button */}
+      <Link
+        href="/lapor"
+        className="fixed bottom-16 right-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-[#1294ed] px-3.5 py-2.5 text-xs font-bold text-white shadow-xl shadow-blue-200 hover:bg-[#087fd3] sm:hidden"
+      >
+        <AlertTriangle className="h-4 w-4" />
+        <span>Lapor</span>
+      </Link>
+
+      {/* Floating Top-Right Filter & Report CTA */}
+      <div className="absolute top-3 right-3 z-20 hidden items-center gap-2 sm:flex">
+        <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 text-xs shadow-lg backdrop-blur-md">
+          {(
+            [
+              { id: 'all', label: 'Semua Titik' },
+              { id: 'crash', label: 'Kecelakaan' },
+              { id: 'near_miss', label: 'Near Miss' },
+              { id: 'hazard', label: 'Bahaya' },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setHazardFilter(f.id)}
+              className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                hazardFilter === f.id
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {f.label}
             </button>
           ))}
         </div>
-      </section>
+
+        <Link
+          href="/lapor"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:bg-rose-700 transition"
+        >
+          <AlertTriangle className="h-3.5 w-3.5" />
+          <span>+ Lapor Titik Rawan</span>
+        </Link>
+      </div>
     </div>
   );
 }

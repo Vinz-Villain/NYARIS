@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import { AggregateMetric, TrafficReport } from '@/lib/types';
 
-interface MapFeature {
+export interface MapFeature {
   type: 'Feature';
   id: string;
   properties: AggregateMetric;
@@ -13,66 +13,77 @@ interface MapFeature {
     | { type: 'Point'; coordinates: [number, number] };
 }
 
+export interface MapRouteOverlay {
+  id: string;
+  isRecommended: boolean;
+  geometry: [number, number][];
+}
+
 interface NyarisMapProps {
   features: MapFeature[];
   reports: TrafficReport[];
   cityFocus: 'all' | 'Sidoarjo' | 'Semarang';
-  selectedLocationId: string | null;
+  routes: MapRouteOverlay[];
+  selectedRouteId: string | null;
+  origin: [number, number] | null;
+  destination: [number, number] | null;
+  pickMode: 'origin' | 'destination' | null;
+  onMapPick: (coords: [number, number]) => void;
   onSelectLocation: (id: string) => void;
 }
 
-const CITY_CENTERS: Record<'all' | 'Sidoarjo' | 'Semarang', { center: [number, number]; zoom: number }> = {
-  Sidoarjo: { center: [112.7215, -7.405], zoom: 11.8 },
-  Semarang: { center: [110.427, -7.022], zoom: 12.2 },
-  all: { center: [111.6, -7.22], zoom: 7.4 },
+const CITY_CENTERS: Record<
+  'all' | 'Sidoarjo' | 'Semarang',
+  { center: [number, number]; zoom: number }
+> = {
+  Sidoarjo: { center: [112.7215, -7.405], zoom: 12.1 },
+  Semarang: { center: [110.427, -7.022], zoom: 12.3 },
+  all: { center: [111.6, -7.22], zoom: 7.5 },
 };
 
 function getMetricColor(status: string, rate: number | null): string {
-  if (status === 'UNKNOWN' || rate === null) return '#64748b'; // slate-500 (abu-abu netral)
-  if (rate >= 0.8) return '#ef4444'; // red-500
-  if (rate >= 0.3) return '#f59e0b'; // amber-500
-  return '#10b981'; // emerald-500
+  if (status === 'UNKNOWN' || rate === null) return '#64748b';
+  if (rate >= 0.8) return '#dc2626';
+  if (rate >= 0.3) return '#d97706';
+  return '#059669';
 }
 
 export function NyarisMap({
   features,
   reports,
   cityFocus,
-  selectedLocationId,
+  routes,
+  selectedRouteId,
+  origin,
+  destination,
+  pickMode,
+  onMapPick,
   onSelectLocation,
 }: NyarisMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const originMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const destMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const pickModeRef = useRef(pickMode);
+  const onMapPickRef = useRef(onMapPick);
+
+  pickModeRef.current = pickMode;
+  onMapPickRef.current = onMapPick;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
+
     const initial = CITY_CENTERS[cityFocus];
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: {
-        version: 8,
-        sources: {
-          carto: {
-            type: 'raster',
-            tiles: ['https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],
-            tileSize: 256,
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-          },
-        },
-        layers: [
-          {
-            id: 'carto-base',
-            type: 'raster',
-            source: 'carto',
-          },
-        ],
-      },
+      style: 'https://tiles.openfreemap.org/styles/bright',
       center: initial.center,
       zoom: initial.zoom,
     });
 
-    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+    map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
     map.on('load', () => {
       map.addSource('nyaris-segments', {
@@ -80,7 +91,7 @@ export function NyarisMap({
         data: { type: 'FeatureCollection', features: [] },
       });
 
-      map.addSource('nyaris-intersections', {
+      map.addSource('nyaris-routes', {
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
       });
@@ -90,39 +101,73 @@ export function NyarisMap({
         data: { type: 'FeatureCollection', features: [] },
       });
 
-      map.addLayer({
-        id: 'segments-casing',
-        type: 'line',
-        source: 'nyaris-segments',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': '#020617',
-          'line-width': 10,
-          'line-opacity': 0.75,
-        },
-      });
-
+      // Risk road segments (hidden straight-line segments to avoid cutting across buildings)
       map.addLayer({
         id: 'segments-line',
         type: 'line',
         source: 'nyaris-segments',
+        layout: { visibility: 'none' },
+      });
+
+      // Alternative routes (unselected)
+      map.addLayer({
+        id: 'routes-alt',
+        type: 'line',
+        source: 'nyaris-routes',
+        filter: ['==', ['get', 'selected'], false],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['get', 'color'],
-          'line-width': ['case', ['==', ['get', 'selected'], true], 8, 5.5],
+          'line-color': '#94a3b8',
+          'line-width': 5,
+          'line-opacity': 0.75,
+          'line-dasharray': [2, 1.5],
+        },
+      });
+
+      // Selected route casing
+      map.addLayer({
+        id: 'routes-selected-casing',
+        type: 'line',
+        source: 'nyaris-routes',
+        filter: ['==', ['get', 'selected'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': 10,
           'line-opacity': 0.95,
         },
       });
 
+      // Selected route fill
       map.addLayer({
-        id: 'intersections-circle',
-        type: 'circle',
-        source: 'nyaris-intersections',
+        id: 'routes-selected',
+        type: 'line',
+        source: 'nyaris-routes',
+        filter: ['==', ['get', 'selected'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'circle-radius': ['case', ['==', ['get', 'selected'], true], 12, 9],
-          'circle-color': ['get', 'color'],
-          'circle-stroke-width': 2.5,
-          'circle-stroke-color': '#ffffff',
+          'line-color': ['case', ['==', ['get', 'isRecommended'], true], '#059669', '#2563eb'],
+          'line-width': 6.5,
+          'line-opacity': 0.98,
+        },
+      });
+
+      // Titik Rawan (Accident / Near Miss / Hazard Pins)
+      map.addLayer({
+        id: 'reports-halo',
+        type: 'circle',
+        source: 'nyaris-reports',
+        paint: {
+          'circle-radius': 11,
+          'circle-color': [
+            'match',
+            ['get', 'type'],
+            'crash',
+            'rgba(225, 29, 72, 0.22)',
+            'hazard',
+            'rgba(202, 138, 4, 0.22)',
+            'rgba(234, 88, 12, 0.22)',
+          ],
         },
       });
 
@@ -131,41 +176,77 @@ export function NyarisMap({
         type: 'circle',
         source: 'nyaris-reports',
         paint: {
-          'circle-radius': 4.5,
+          'circle-radius': 6.5,
           'circle-color': [
             'match',
             ['get', 'type'],
             'crash',
-            '#f43f5e',
+            '#e11d48',
             'hazard',
-            '#eab308',
-            '#38bdf8',
+            '#ca8a04',
+            '#ea580c',
           ],
-          'circle-stroke-width': 1.5,
-          'circle-stroke-color': '#0f172a',
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#ffffff',
         },
       });
 
-      const handleFeatureClick = (e: maplibregl.MapLayerMouseEvent) => {
+      // Click on report pin -> show crisp popup
+      map.on('click', 'reports-pins', (e) => {
+        if (pickModeRef.current) return;
         const feat = e.features?.[0];
-        if (!feat?.properties?.targetId) return;
-        onSelectLocation(feat.properties.targetId as string);
-      };
+        if (!feat || feat.geometry.type !== 'Point') return;
+        const props = feat.properties as {
+          type: string;
+          category: string;
+          locationName: string;
+          details: string;
+          mode: string;
+          targetId: string;
+        };
 
-      map.on('click', 'segments-line', handleFeatureClick);
-      map.on('click', 'intersections-circle', handleFeatureClick);
+        const typeLabel =
+          props.type === 'crash'
+            ? 'Kecelakaan'
+            : props.type === 'hazard'
+              ? 'Bahaya Jalan'
+              : 'Hampir Celaka (Near Miss)';
+        const badgeColor =
+          props.type === 'crash'
+            ? 'background:#ffe4e6;color:#be123c;'
+            : props.type === 'hazard'
+              ? 'background:#fef9c3;color:#a16207;'
+              : 'background:#ffedd5;color:#c2410c;';
 
-      map.on('mouseenter', 'segments-line', () => {
-        map.getCanvas().style.cursor = 'pointer';
+        new maplibregl.Popup({ offset: 12 })
+          .setLngLat(feat.geometry.coordinates as [number, number])
+          .setHTML(
+            `<div style="font-family:sans-serif;font-size:12px;">
+              <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-weight:700;font-size:10px;${badgeColor}">${typeLabel}</span>
+              <div style="font-weight:700;margin-top:6px;color:#0f172a;">${props.category}</div>
+              <div style="font-size:11px;color:#475569;margin-top:2px;">${props.locationName}</div>
+              <div style="margin-top:6px;color:#334155;line-height:1.4;">${props.details}</div>
+              <div style="margin-top:6px;font-size:10px;color:#64748b;">Moda: ${props.mode}</div>
+            </div>`
+          )
+          .addTo(map);
+
+        if (props.targetId) {
+          onSelectLocation(props.targetId);
+        }
       });
-      map.on('mouseleave', 'segments-line', () => {
-        map.getCanvas().style.cursor = '';
+
+      map.on('mouseenter', 'reports-pins', () => {
+        if (!pickModeRef.current) map.getCanvas().style.cursor = 'pointer';
       });
-      map.on('mouseenter', 'intersections-circle', () => {
-        map.getCanvas().style.cursor = 'pointer';
+      map.on('mouseleave', 'reports-pins', () => {
+        if (!pickModeRef.current) map.getCanvas().style.cursor = '';
       });
-      map.on('mouseleave', 'intersections-circle', () => {
-        map.getCanvas().style.cursor = '';
+
+      // Map click for picking Origin A / Destination B
+      map.on('click', (e) => {
+        if (!pickModeRef.current) return;
+        onMapPickRef.current([Number(e.lngLat.lng.toFixed(5)), Number(e.lngLat.lat.toFixed(5))]);
       });
     });
 
@@ -176,23 +257,31 @@ export function NyarisMap({
     };
   }, []);
 
+  // Update cursor when pickMode changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const target = CITY_CENTERS[cityFocus];
-    map.flyTo({ center: target.center, zoom: target.zoom, duration: 900 });
-  }, [cityFocus]);
+    map.getCanvas().style.cursor = pickMode ? 'crosshair' : '';
+  }, [pickMode]);
 
+  // Fly to city when cityFocus changes (only if no active routes)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || routes.length > 0) return;
+    const target = CITY_CENTERS[cityFocus];
+    map.flyTo({ center: target.center, zoom: target.zoom, duration: 800 });
+  }, [cityFocus, routes.length]);
+
+  // Update GeoJSON sources
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     const updateSources = () => {
       const segSource = map.getSource('nyaris-segments') as maplibregl.GeoJSONSource | undefined;
-      const intSource = map.getSource('nyaris-intersections') as maplibregl.GeoJSONSource | undefined;
+      const routeSource = map.getSource('nyaris-routes') as maplibregl.GeoJSONSource | undefined;
       const repSource = map.getSource('nyaris-reports') as maplibregl.GeoJSONSource | undefined;
-
-      if (!segSource || !intSource || !repSource) return;
+      if (!segSource || !routeSource || !repSource) return;
 
       const segmentFeatures = features
         .filter((f) => f.geometry.type === 'LineString')
@@ -201,38 +290,57 @@ export function NyarisMap({
           properties: {
             ...f.properties,
             color: getMetricColor(f.properties.status, f.properties.rate),
-            selected: f.properties.targetId === selectedLocationId,
           },
         }));
 
-      const intersectionFeatures = features
-        .filter((f) => f.geometry.type === 'Point')
-        .map((f) => ({
-          ...f,
-          properties: {
-            ...f.properties,
-            color: getMetricColor(f.properties.status, f.properties.rate),
-            selected: f.properties.targetId === selectedLocationId,
-          },
-        }));
-
-      const reportFeatures = reports.map((r) => ({
+      const routeFeatures = routes.map((r) => ({
         type: 'Feature' as const,
         id: r.id,
         properties: {
           id: r.id,
-          type: r.type,
-          targetId: r.targetId,
+          isRecommended: r.isRecommended,
+          selected: r.id === selectedRouteId,
         },
         geometry: {
-          type: 'Point' as const,
-          coordinates: r.coordinates,
+          type: 'LineString' as const,
+          coordinates: r.geometry,
         },
       }));
 
+      const reportFeatures = reports
+        .filter((r) => r.status === 'verified')
+        .map((r) => ({
+          type: 'Feature' as const,
+          id: r.id,
+          properties: {
+            id: r.id,
+            type: r.type,
+            category: r.category,
+            locationName: r.locationName,
+            details: r.details,
+            mode: r.mode,
+            targetId: r.targetId,
+          },
+          geometry: {
+            type: 'Point' as const,
+            coordinates: r.coordinates,
+          },
+        }));
+
       segSource.setData({ type: 'FeatureCollection', features: segmentFeatures });
-      intSource.setData({ type: 'FeatureCollection', features: intersectionFeatures });
+      routeSource.setData({ type: 'FeatureCollection', features: routeFeatures });
       repSource.setData({ type: 'FeatureCollection', features: reportFeatures });
+
+      // Fit bounds to active routes
+      if (routes.length > 0) {
+        const bounds = new maplibregl.LngLatBounds();
+        routes.forEach((r) => r.geometry.forEach((pt) => bounds.extend(pt)));
+        map.fitBounds(bounds, {
+          padding: { top: 80, bottom: 80, left: 430, right: 60 },
+          duration: 750,
+          maxZoom: 14,
+        });
+      }
     };
 
     if (map.isStyleLoaded()) {
@@ -240,32 +348,81 @@ export function NyarisMap({
     } else {
       map.once('load', updateSources);
     }
-  }, [features, reports, selectedLocationId]);
+  }, [features, reports, routes, selectedRouteId]);
+
+  // Origin (A) & Destination (B) Markers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (origin) {
+      if (!originMarkerRef.current) {
+        const el = document.createElement('div');
+        el.className =
+          'flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white border-2 border-white shadow-lg';
+        el.textContent = 'A';
+        originMarkerRef.current = new maplibregl.Marker({ element: el })
+          .setLngLat(origin)
+          .addTo(map);
+      } else {
+        originMarkerRef.current.setLngLat(origin);
+      }
+    } else if (originMarkerRef.current) {
+      originMarkerRef.current.remove();
+      originMarkerRef.current = null;
+    }
+
+    if (destination) {
+      if (!destMarkerRef.current) {
+        const el = document.createElement('div');
+        el.className =
+          'flex h-7 w-7 items-center justify-center rounded-full bg-rose-600 text-xs font-extrabold text-white border-2 border-white shadow-lg';
+        el.textContent = 'B';
+        destMarkerRef.current = new maplibregl.Marker({ element: el })
+          .setLngLat(destination)
+          .addTo(map);
+      } else {
+        destMarkerRef.current.setLngLat(destination);
+      }
+    } else if (destMarkerRef.current) {
+      destMarkerRef.current.remove();
+      destMarkerRef.current = null;
+    }
+  }, [origin, destination]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
-      <div ref={containerRef} className="h-full w-full min-h-[440px]" />
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className="h-full w-full" />
 
-      {/* Map Legend */}
-      <div className="pointer-events-auto absolute bottom-4 left-4 z-10 rounded-xl border border-slate-700/80 bg-slate-950/90 p-3 text-xs backdrop-blur-md shadow-xl">
-        <p className="mb-2 font-semibold text-slate-200">Rasio Paparan (per 10.000 lintasan)</p>
-        <div className="space-y-1.5 text-slate-300">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-5 rounded-full bg-red-500" />
-            <span>Tinggi (&ge; 0.80)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-5 rounded-full bg-amber-500" />
-            <span>Sedang (0.30 – 0.79)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-5 rounded-full bg-emerald-500" />
-            <span>Rendah (&lt; 0.30)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-5 rounded-full bg-slate-500" />
-            <span>UNKNOWN (Data paparan kurang)</span>
-          </div>
+      {/* Pick mode banner */}
+      {pickMode && (
+        <div className="pointer-events-none absolute top-4 left-1/2 z-20 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xl">
+          Klik di mana saja pada peta untuk menentukan{' '}
+          <span className="text-amber-400">
+            {pickMode === 'origin' ? 'Titik Asal (A)' : 'Titik Tujuan (B)'}
+          </span>
+        </div>
+      )}
+
+      {/* Compact Legend */}
+      <div className="pointer-events-auto absolute bottom-5 right-14 z-10 hidden rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-[11px] text-slate-700 shadow-lg backdrop-blur-md sm:block">
+        <div className="flex items-center gap-4">
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="h-2.5 w-2.5 rounded-full bg-rose-600" />
+            Kecelakaan
+          </span>
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="h-2.5 w-2.5 rounded-full bg-orange-600" />
+            Near Miss
+          </span>
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="h-2.5 w-2.5 rounded-full bg-yellow-600" />
+            Bahaya Jalan
+          </span>
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="h-1.5 w-4 rounded-full bg-emerald-600" />
+            Rute Rekomendasi
+          </span>
         </div>
       </div>
     </div>
