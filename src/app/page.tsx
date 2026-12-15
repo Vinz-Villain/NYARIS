@@ -495,7 +495,7 @@ export default function HomePage() {
 
         {/* Route Comparison & Hazard Avoidance Results (Collapsible Bottom Sheet on Mobile) */}
         <div
-          className={`pointer-events-auto flex flex-col rounded-2xl border border-blue-100 bg-white/95 shadow-[0_12px_36px_rgba(15,75,130,.14)] backdrop-blur-xl transition-all sm:flex-1 sm:overflow-y-auto sm:p-3.5 ${
+          className={`pointer-events-auto hidden flex-col rounded-2xl border border-blue-100 bg-white/95 shadow-[0_12px_36px_rgba(15,75,130,.14)] backdrop-blur-xl transition-all sm:flex sm:flex-1 sm:overflow-y-auto sm:p-3.5 ${
             mobileSheetOpen ? 'max-h-[52vh] overflow-y-auto p-3.5' : 'p-2.5 sm:max-h-none'
           }`}
         >
@@ -508,13 +508,10 @@ export default function HomePage() {
               <Navigation className="h-4 w-4 text-[#1294ed]" />
               <span className="text-xs font-bold text-slate-900">
                 {selectedRoute
-                  ? `${selectedRoute.durationMin} mnt • ${selectedRoute.hazardCount} Titik Rawan`
+                  ? `${selectedRoute.durationMin} mnt â€¢ ${selectedRoute.hazardCount} Titik Rawan`
                   : `Pilihan Rute (${routes.length})`}
               </span>
             </div>
-            <span className="text-[11px] font-semibold text-[#1294ed]">
-              {mobileSheetOpen ? 'Tutup' : 'Lihat Rute'}
-            </span>
           </button>
 
           <div className={`${mobileSheetOpen ? 'mt-3 block' : 'hidden sm:block'}`}>
@@ -568,7 +565,7 @@ export default function HomePage() {
                         {route.badge}
                       </span>
                       <span className="text-xs font-bold text-slate-900">
-                        {route.durationMin} mnt • {route.distanceKm} km
+                        {route.durationMin} mnt â€¢ {route.distanceKm} km
                       </span>
                     </div>
 
