@@ -74,8 +74,11 @@ export function NyarisMap({
   const pickModeRef = useRef(pickMode);
   const onMapPickRef = useRef(onMapPick);
 
-  pickModeRef.current = pickMode;
-  onMapPickRef.current = onMapPick;
+  useEffect(() => {
+    pickModeRef.current = pickMode;
+    onMapPickRef.current = onMapPick;
+  }, [pickMode, onMapPick]);
+
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
