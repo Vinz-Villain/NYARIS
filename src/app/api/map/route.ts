@@ -48,17 +48,24 @@ export async function GET(request: NextRequest) {
     return true;
   });
 
-  return NextResponse.json({
-    type: 'FeatureCollection',
-    features,
-    metrics,
-    reports: filteredReports,
-    summary: {
-      totalLocations: locations.length,
-      availableLocations: metrics.filter((m) => m.status === 'AVAILABLE').length,
-      unknownLocations: metrics.filter((m) => m.status === 'UNKNOWN').length,
-      totalVerifiedIncidents: metrics.reduce((acc, m) => acc + m.nCount, 0),
-      totalReports: filteredReports.length,
+  return NextResponse.json(
+    {
+      type: 'FeatureCollection',
+      features,
+      metrics,
+      reports: filteredReports,
+      summary: {
+        totalLocations: locations.length,
+        availableLocations: metrics.filter((m) => m.status === 'AVAILABLE').length,
+        unknownLocations: metrics.filter((m) => m.status === 'UNKNOWN').length,
+        totalVerifiedIncidents: metrics.reduce((acc, m) => acc + m.nCount, 0),
+        totalReports: filteredReports.length,
+      },
     },
-  });
+    {
+      headers: {
+        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+      },
+    }
+  );
 }

@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -17,7 +18,19 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { MapFeature, NyarisMap } from '@/components/NyarisMap';
+import type { MapFeature } from '@/components/NyarisMap';
+
+const NyarisMap = dynamic(
+  () => import('@/components/NyarisMap').then((mod) => mod.NyarisMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-full w-full bg-slate-200 animate-pulse flex items-center justify-center text-slate-500 text-sm">
+        Memuat peta...
+      </div>
+    ),
+  }
+);
 import { AggregateMetric, TrafficReport, TransportMode } from '@/lib/types';
 
 interface GeocodeResult {
@@ -297,11 +310,33 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const visibleReports = reports.filter((r) =>
-    hazardFilter === 'all' ? true : r.type === hazardFilter
+  const visibleReports = useMemo(
+    () =>
+      reports.filter((r) =>
+        hazardFilter === 'all' ? true : r.type === hazardFilter
+      ),
+    [reports, hazardFilter]
   );
 
-  const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? routes[0] ?? null;
+  const selectedRoute = useMemo(
+    () => routes.find((r) => r.id === selectedRouteId) ?? routes[0] ?? null,
+    [routes, selectedRouteId]
+  );
+
+  const mapRoutes = useMemo(
+    () =>
+      routes.map((r) => ({
+        id: r.id,
+        isRecommended: r.isRecommended,
+        geometry: r.geometry,
+      })),
+    [routes]
+  );
+
+  const activeRouteGeometry = useMemo(
+    () => selectedRoute?.geometry || [],
+    [selectedRoute]
+  );
 
   return (
     <div className="relative h-[calc(100dvh-57px)] sm:h-[calc(100dvh-65px)] w-full overflow-hidden">
@@ -310,11 +345,7 @@ export default function HomePage() {
         features={features}
         reports={visibleReports}
         cityFocus={city}
-        routes={routes.map((r) => ({
-          id: r.id,
-          isRecommended: r.isRecommended,
-          geometry: r.geometry,
-        }))}
+        routes={mapRoutes}
         selectedRouteId={selectedRouteId}
         origin={originCoords}
         destination={destCoords}
@@ -323,7 +354,7 @@ export default function HomePage() {
         onSelectLocation={() => {}}
         currentLocation={currentLocation}
         navigationActive={navigationActive}
-        activeRouteGeometry={selectedRoute?.geometry || []}
+        activeRouteGeometry={activeRouteGeometry}
       />
 
       {/* Floating Left Panel (Desktop) / Top Search + Bottom Sheet (Mobile) */}
