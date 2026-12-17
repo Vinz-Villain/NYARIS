@@ -392,4 +392,3 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Gagal menghitung rute.' }, { status: 400 });
   }
 }
-

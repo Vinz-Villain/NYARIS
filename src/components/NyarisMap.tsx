@@ -481,4 +481,3 @@ export function NyarisMap({
     </div>
   );
 }
-

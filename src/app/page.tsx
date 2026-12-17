@@ -330,6 +330,7 @@ export default function HomePage() {
     const isLastInstruction = activeInstructionIndex >= selectedRoute.instructions.length - 1;
     if (distanceToManeuver <= (isLastInstruction ? 45 : 35)) {
       if (isLastInstruction || instruction.type === 'arrive') {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setNavigationComplete(true);
         return;
       }
@@ -629,4 +630,3 @@ export default function HomePage() {
     </div>
   );
 }
-
