@@ -1,10 +1,13 @@
-'use client';
+﻿'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   Bike,
   Car,
   CheckCircle2,
@@ -12,10 +15,12 @@ import {
   ChevronUp,
   Crosshair,
   Footprints,
+  Flag,
   Loader2,
   MapPin,
   Navigation,
   Search,
+  RotateCcw,
   Share2,
   ShieldCheck,
   SlidersHorizontal,
@@ -43,6 +48,17 @@ interface GeocodeResult {
   coordinates: [number, number];
 }
 
+interface RouteInstruction {
+  id: string;
+  type: 'depart' | 'turn' | 'continue' | 'roundabout' | 'arrive';
+  modifier?: 'left' | 'right' | 'straight' | 'uturn';
+  roadName: string;
+  distanceMeters: number;
+  durationSeconds: number;
+  coordinates: [number, number];
+  instructionText: string;
+}
+
 interface EvaluatedRoute {
   id: string;
   label: string;
@@ -52,6 +68,9 @@ interface EvaluatedRoute {
   distanceKm: number;
   durationMin: number;
   geometry: [number, number][];
+  instructions: RouteInstruction[];
+  routingProvider: 'osrm' | 'osm-routing' | 'fallback';
+  isNavigable: boolean;
   hazardHits: {
     id: string;
     type: string;
@@ -70,6 +89,17 @@ interface EvaluatedRoute {
 type Flow = 'idle' | 'search' | 'preview';
 
 const fallbackOrigin: [number, number] = [112.7292, -7.3529];
+
+function distanceMeters(a: [number, number], b: [number, number]): number {
+  const earthRadius = 6371000;
+  const toRadians = (value: number) => (value * Math.PI) / 180;
+  const dLat = toRadians(b[1] - a[1]);
+  const dLng = toRadians(b[0] - a[0]);
+  const lat1 = toRadians(a[1]);
+  const lat2 = toRadians(b[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * earthRadius * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
 
 export default function HomePage() {
   const city = 'Sidoarjo' as const;
@@ -92,11 +122,18 @@ export default function HomePage() {
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routingLoading, setRoutingLoading] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [routeOptionsOpen, setRouteOptionsOpen] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
   const [navigationActive, setNavigationActive] = useState(false);
+  const [activeInstructionIndex, setActiveInstructionIndex] = useState(0);
+  const [navigationComplete, setNavigationComplete] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const watchIdRef = useRef<number | null>(null);
+  const selectedRoute = useMemo(
+    () => routes.find((r) => r.id === selectedRouteId) ?? routes[0] ?? null,
+    [routes, selectedRouteId]
+  );
 
   const fetchMapData = useCallback(async () => {
     const res = await fetch('/api/map?city=all&mode=all&type=all');
@@ -151,7 +188,11 @@ export default function HomePage() {
           setOriginCoords(coords);
           setOriginText('Lokasi saya');
           setLocationLoading(false);
-          if (startNavigation && destCoords) {
+          if (startNavigation && destCoords && selectedRoute?.isNavigable) {
+            setNavigationComplete(false);
+            setActiveInstructionIndex(0);
+            setSheetExpanded(false);
+            setRouteOptionsOpen(false);
             setNavigationActive(true);
             if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
             watchIdRef.current = navigator.geolocation.watchPosition(
@@ -168,7 +209,7 @@ export default function HomePage() {
         { enableHighAccuracy: true, maximumAge: 5000, timeout: 12000 }
       );
     },
-    [destCoords]
+    [destCoords, selectedRoute]
   );
 
   useEffect(() => {
@@ -277,15 +318,28 @@ export default function HomePage() {
       watchIdRef.current = null;
     }
     setNavigationActive(false);
+    setNavigationComplete(false);
+    setActiveInstructionIndex(0);
   };
+
+  useEffect(() => {
+    if (!navigationActive || !currentLocation || !selectedRoute?.instructions?.length || navigationComplete) return;
+    const instruction = selectedRoute.instructions[activeInstructionIndex];
+    if (!instruction) return;
+    const distanceToManeuver = distanceMeters(currentLocation, instruction.coordinates);
+    const isLastInstruction = activeInstructionIndex >= selectedRoute.instructions.length - 1;
+    if (distanceToManeuver <= (isLastInstruction ? 45 : 35)) {
+      if (isLastInstruction || instruction.type === 'arrive') {
+        setNavigationComplete(true);
+        return;
+      }
+      setActiveInstructionIndex((index) => Math.min(index + 1, selectedRoute.instructions.length - 1));
+    }
+  }, [activeInstructionIndex, currentLocation, navigationActive, navigationComplete, selectedRoute]);
 
   const visibleReports = useMemo(
     () => reports.filter((r) => hazardFilter === 'all' || r.type === hazardFilter),
     [reports, hazardFilter]
-  );
-  const selectedRoute = useMemo(
-    () => routes.find((r) => r.id === selectedRouteId) ?? routes[0] ?? null,
-    [routes, selectedRouteId]
   );
   const mapRoutes = useMemo(
     () => routes.map((r) => ({ id: r.id, isRecommended: r.isRecommended, geometry: r.geometry })),
@@ -293,8 +347,12 @@ export default function HomePage() {
   );
 
   const routeSummary = selectedRoute
-    ? `${selectedRoute.durationMin} mnt • ${selectedRoute.distanceKm} km`
+    ? `${selectedRoute.durationMin} mnt â€¢ ${selectedRoute.distanceKm} km`
     : 'Pilih tujuan untuk melihat rute';
+  const activeInstruction = selectedRoute?.instructions?.[activeInstructionIndex] || null;
+  const remainingInstructions = selectedRoute?.instructions?.slice(activeInstructionIndex) || [];
+  const remainingDistanceKm = remainingInstructions.reduce((total, instruction) => total + instruction.distanceMeters, 0) / 1000;
+  const remainingDurationMin = Math.max(1, Math.round(remainingInstructions.reduce((total, instruction) => total + instruction.durationSeconds, 0) / 60));
 
   return (
     <div className="relative h-[calc(100dvh-57px)] w-full overflow-hidden sm:h-[calc(100dvh-65px)]">
@@ -315,10 +373,26 @@ export default function HomePage() {
       />
 
       {navigationActive && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 z-40 flex justify-center">
-          <div className="rounded-full bg-[#087f92] px-4 py-2 text-xs font-bold text-white shadow-lg">
-            <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-white" />
-            Mode berkendara aktif
+        <div className="absolute inset-x-3 top-3 z-40 sm:left-4 sm:right-auto sm:w-[420px]">
+          <div className="rounded-3xl border border-slate-200 bg-white shadow-[0_12px_36px_rgba(15,23,42,.22)]">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#087f92] text-white">
+                {navigationComplete ? <Flag className="h-5 w-5" /> : activeInstruction?.modifier === 'left' ? <ArrowLeft className="h-6 w-6" /> : activeInstruction?.modifier === 'right' ? <ArrowRight className="h-6 w-6" /> : activeInstruction?.type === 'roundabout' ? <RotateCcw className="h-6 w-6" /> : <ArrowUp className="h-6 w-6" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#087f92]">{navigationComplete ? 'Tujuan tercapai' : 'Instruksi berikutnya'}</p>
+                <p className="mt-0.5 text-lg font-extrabold leading-tight text-slate-950">{navigationComplete ? 'Anda telah tiba' : activeInstruction?.instructionText || 'Mengikuti rute NYARIS'}</p>
+                {!navigationComplete && activeInstruction && <p className="mt-0.5 truncate text-xs text-slate-500">{activeInstruction.distanceMeters >= 1000 ? `${(activeInstruction.distanceMeters / 1000).toFixed(1)} km` : `${activeInstruction.distanceMeters} m`} - {activeInstruction.roadName}</p>}
+              </div>
+              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[#087f92]" />
+            </div>
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-3 text-xs text-slate-600">
+                <span><strong className="block text-base text-slate-900">{remainingDurationMin} mnt</strong>tersisa</span>
+                <span><strong className="block text-base text-slate-900">{remainingDistanceKm.toFixed(1)} km</strong>jarak</span>
+              </div>
+              <button type="button" onClick={stopNavigation} className="rounded-full bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700">Berhenti</button>
+            </div>
           </div>
         </div>
       )}
@@ -406,7 +480,7 @@ export default function HomePage() {
           </div>
         )}
 
-        {flow === 'preview' && !navigationActive && (
+        {flow === 'preview' && !navigationActive && !sheetExpanded && (
           <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 shadow-[0_5px_20px_rgba(15,23,42,.18)]">
             <button type="button" onClick={openSearch} className="flex min-w-0 flex-1 items-center gap-2 text-left">
               <Search className="h-4 w-4 shrink-0 text-slate-500" />
@@ -430,17 +504,17 @@ export default function HomePage() {
       </div>
 
       {/* Route preview bottom sheet */}
-      {flow === 'preview' && (
-        <section className={`absolute inset-x-0 bottom-0 z-20 rounded-t-[28px] border-t border-slate-200 bg-white shadow-[0_-12px_35px_rgba(15,23,42,.18)] transition-all sm:inset-x-4 sm:bottom-4 sm:max-w-[520px] sm:rounded-3xl sm:border ${sheetExpanded ? 'max-h-[72dvh]' : 'max-h-[35dvh]'}`}>
+      {flow === 'preview' && !navigationActive && (
+        <section className={`absolute inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col rounded-t-[28px] border-t border-slate-200 bg-white shadow-[0_-12px_35px_rgba(15,23,42,.18)] transition-all sm:inset-x-4 sm:bottom-4 sm:max-h-[72dvh] sm:max-w-[520px] sm:rounded-3xl sm:border ${sheetExpanded ? 'h-[calc(100dvh-8rem-env(safe-area-inset-bottom))]' : 'h-auto'}`}>
           <button type="button" onClick={() => setSheetExpanded((value) => !value)} className="flex w-full justify-center pt-2 sm:hidden" aria-label="Perluas detail rute">
             <span className="h-1.5 w-12 rounded-full bg-slate-300" />
           </button>
-          <div className="max-h-[calc(72dvh-10px)] overflow-y-auto px-4 pb-5 pt-3 sm:p-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 pt-3 sm:p-5">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Rute terbaik NYARIS</p>
                 <h2 className="mt-1 text-xl font-extrabold text-slate-950">{routingLoading ? 'Menghitung rute...' : routeSummary}</h2>
-                <p className="mt-1 truncate text-sm text-slate-500">{originText} ? {destText || 'Tujuan'}</p>
+                <p className="mt-1 truncate text-sm text-slate-500">{originText} -&gt; {destText || 'Tujuan'}</p>
               </div>
               <button type="button" onClick={() => setFlow('idle')} className="rounded-full p-2 text-slate-500 hover:bg-slate-100" aria-label="Tutup preview rute">
                 <X className="h-5 w-5" />
@@ -477,12 +551,33 @@ export default function HomePage() {
                   </div>
                 </div>
 
+                {routeOptionsOpen && (
+                  <div className="mb-3 rounded-2xl border border-cyan-200 bg-cyan-50 p-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="text-sm font-bold text-slate-900">Opsi rute &amp; keselamatan</p>
+                      <button type="button" onClick={() => setRouteOptionsOpen(false)} className="rounded-full p-1 text-slate-500 hover:bg-white" aria-label="Tutup opsi rute">
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex items-start gap-2 rounded-xl bg-white/80 p-2.5">
+                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                        <div><p className="font-semibold text-slate-800">Prioritaskan keselamatan</p><p className="mt-0.5 text-slate-500">NYARIS memilih rute dengan risiko paparan terendah.</p></div>
+                      </div>
+                      <div className="flex items-start gap-2 rounded-xl bg-white/80 p-2.5">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <div><p className="font-semibold text-slate-800">Hindari titik rawan terverifikasi</p><p className="mt-0.5 text-slate-500">Insiden di sekitar rute ditampilkan sebelum Anda mulai.</p></div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {sheetExpanded && routes.length > 1 && (
                   <div className="mb-3 space-y-2">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Pilihan rute lain</p>
                     {routes.map((route) => (
                       <button key={route.id} type="button" onClick={() => setSelectedRouteId(route.id)} className={`flex w-full items-center justify-between rounded-xl border p-3 text-left ${route.id === selectedRouteId ? 'border-[#087f92] bg-cyan-50' : 'border-slate-200 bg-white'}`}>
-                        <span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{route.label}</span><span className="text-xs text-slate-500">{route.hazardCount} titik rawan • cakupan {route.coveragePercent}%</span></span>
+                        <span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{route.label}</span><span className="text-xs text-slate-500">{route.hazardCount} titik rawan â€¢ cakupan {route.coveragePercent}%</span></span>
                         <span className="ml-3 shrink-0 text-sm font-bold text-slate-900">{route.durationMin} mnt</span>
                       </button>
                     ))}
@@ -492,13 +587,21 @@ export default function HomePage() {
                 {sheetExpanded && (
                   <div className="mb-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
                     <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Titik rawan di rute</p><span className="text-xs text-slate-500">Cakupan {selectedRoute.coveragePercent}%</span></div>
-                    {selectedRoute.hazardHits.length === 0 ? <div className="flex items-center gap-2 text-xs text-emerald-800"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Tidak ada laporan kecelakaan atau near miss.</div> : <div className="space-y-2">{selectedRoute.hazardHits.map((hit) => <div key={hit.id} className="rounded-xl bg-white p-2.5 text-xs"><p className="font-bold text-rose-800">{hit.category}</p><p className="text-slate-600">{hit.locationName} • {hit.details}</p></div>)}</div>}
+                    {selectedRoute.hazardHits.length === 0 ? <div className="flex items-center gap-2 text-xs text-emerald-800"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Tidak ada laporan kecelakaan atau near miss.</div> : <div className="space-y-2">{selectedRoute.hazardHits.map((hit) => <div key={hit.id} className="rounded-xl bg-white p-2.5 text-xs"><p className="font-bold text-rose-800">{hit.category}</p><p className="text-slate-600">{hit.locationName} â€¢ {hit.details}</p></div>)}</div>}
                   </div>
                 )}
 
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setSheetExpanded((value) => !value)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Opsi rute"><SlidersHorizontal className="h-5 w-5" /></button>
-                  <button type="button" onClick={() => { if (navigationActive) stopNavigation(); else locateDevice(true); }} className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-bold text-white ${navigationActive ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#087f92] hover:bg-[#056b7b]'}`}><Navigation className="h-5 w-5" />{navigationActive ? 'Berhenti' : 'Mulai'}</button>
+                <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex gap-2 bg-white px-4 pb-1 pt-3 sm:-mx-5 sm:px-5">
+                  <button type="button" onClick={() => setRouteOptionsOpen((value) => !value)} className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border text-slate-600 hover:bg-slate-50 ${routeOptionsOpen ? 'border-[#087f92] bg-cyan-50 text-[#087f92]' : 'border-slate-200'}`} aria-label="Opsi rute dan keselamatan"><SlidersHorizontal className="h-5 w-5" /></button>
+                  <button type="button" onClick={() => {
+                    if (navigationActive) {
+                      stopNavigation();
+                    } else if (!selectedRoute?.isNavigable) {
+                      setLocationError('Navigasi belum tersedia karena rute jalan nyata belum berhasil diperoleh.');
+                    } else {
+                      locateDevice(true);
+                    }
+                  }} className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-bold text-white ${navigationActive ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#087f92] hover:bg-[#056b7b]'}`}><Navigation className="h-5 w-5" />{navigationActive ? 'Berhenti' : selectedRoute?.isNavigable ? 'Mulai' : 'Rute belum siap'}</button>
                   <button type="button" onClick={() => navigator.share?.({ title: 'Rute NYARIS', text: `${originText} menuju ${destText}` })} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Bagikan rute"><Share2 className="h-5 w-5" /></button>
                 </div>
                 {locationError && <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{locationError}</p>}
@@ -526,3 +629,4 @@ export default function HomePage() {
     </div>
   );
 }
+

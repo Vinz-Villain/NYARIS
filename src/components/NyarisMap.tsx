@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
@@ -481,3 +481,4 @@ export function NyarisMap({
     </div>
   );
 }
+

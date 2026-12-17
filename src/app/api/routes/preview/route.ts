@@ -1,7 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { computeExposureMetric, haversineMeters } from '@/lib/exposure-engine';
 import { getAllLocations, getStore } from '@/lib/store';
 import { TrafficReport, TransportMode } from '@/lib/types';
+
+export interface RouteInstruction {
+  id: string;
+  type: 'depart' | 'turn' | 'continue' | 'roundabout' | 'arrive';
+  modifier?: 'left' | 'right' | 'straight' | 'uturn';
+  roadName: string;
+  distanceMeters: number;
+  durationSeconds: number;
+  coordinates: [number, number];
+  instructionText: string;
+}
 
 export interface EvaluatedRoute {
   id: string;
@@ -12,6 +23,9 @@ export interface EvaluatedRoute {
   distanceKm: number;
   durationMin: number;
   geometry: [number, number][];
+  instructions: RouteInstruction[];
+  routingProvider: 'osrm' | 'osm-routing' | 'fallback';
+  isNavigable: boolean;
   hazardHits: {
     id: string;
     type: string;
@@ -45,12 +59,61 @@ function isPointNearRoute(
   return haversineMeters(point, routeCoords[routeCoords.length - 1]) <= thresholdM;
 }
 
+function normalizeInstruction(
+  step: {
+    distance: number;
+    duration: number;
+    name?: string;
+    maneuver?: { type?: string; modifier?: string; location?: [number, number] };
+  },
+  index: number,
+  total: number
+): RouteInstruction {
+  const maneuverType = step.maneuver?.type || 'continue';
+  const modifier = step.maneuver?.modifier as RouteInstruction['modifier'];
+  const type: RouteInstruction['type'] =
+    maneuverType === 'depart' && index === 0
+      ? 'depart'
+      : maneuverType === 'arrive' || index === total - 1
+        ? 'arrive'
+        : maneuverType === 'roundabout'
+          ? 'roundabout'
+          : maneuverType === 'turn'
+            ? 'turn'
+            : 'continue';
+  const roadName = step.name?.trim() || 'jalan berikutnya';
+  const direction = modifier === 'left' ? 'kiri' : modifier === 'right' ? 'kanan' : modifier === 'uturn' ? 'putar balik' : 'lurus';
+  const instructionText =
+    type === 'arrive'
+      ? 'Anda akan tiba di tujuan'
+      : type === 'depart'
+        ? `Mulai melalui ${roadName}`
+        : type === 'roundabout'
+          ? `Masuk bundaran melalui ${roadName}`
+          : type === 'turn'
+            ? `Belok ${direction} ke ${roadName}`
+            : `Lanjut lurus melalui ${roadName}`;
+
+  return {
+    id: `instruction-${index + 1}`,
+    type,
+    modifier,
+    roadName,
+    distanceMeters: Math.max(0, Math.round(step.distance)),
+    durationSeconds: Math.max(0, Math.round(step.duration)),
+    coordinates: step.maneuver?.location || [0, 0],
+    instructionText,
+  };
+}
+
 function evaluateRouteGeometry(
   id: string,
   baseLabel: string,
   distanceKm: number,
   durationMin: number,
   geometry: [number, number][],
+  instructions: RouteInstruction[],
+  routingProvider: EvaluatedRoute['routingProvider'],
   mode: TransportMode,
   verifiedReports: TrafficReport[]
 ): Omit<EvaluatedRoute, 'isRecommended' | 'badge' | 'label'> & { baseLabel: string } {
@@ -113,6 +176,9 @@ function evaluateRouteGeometry(
     distanceKm,
     durationMin,
     geometry,
+    instructions,
+    routingProvider,
+    isNavigable: routingProvider !== 'fallback' && instructions.length > 0,
     hazardHits,
     hazardCount: hazardHits.length,
     riskScore,
@@ -147,7 +213,6 @@ export async function POST(request: NextRequest) {
 
     const profile =
       selectedMode === 'pedestrian' ? 'foot' : selectedMode === 'bicycle' ? 'bike' : 'driving';
-    const osrmUrl = `https://router.project-osrm.org/route/v1/${profile}/${origin[0]},${origin[1]};${destination[0]},${destination[1]}?overview=full&geometries=geojson&alternatives=true`;
 
     const rawCandidates: {
       id: string;
@@ -155,34 +220,59 @@ export async function POST(request: NextRequest) {
       distanceKm: number;
       durationMin: number;
       geometry: [number, number][];
+      instructions: RouteInstruction[];
+      routingProvider: EvaluatedRoute['routingProvider'];
     }[] = [];
 
-    try {
-      const osrmRes = await fetch(osrmUrl, { signal: AbortSignal.timeout(6000) });
-      if (osrmRes.ok) {
-        const osrmData = (await osrmRes.json()) as {
+    const routeCoordinatePair = `${origin[0]},${origin[1]};${destination[0]},${destination[1]}`;
+    const routeProviders = [
+      {
+        id: 'osrm',
+        label: 'Rute Utama',
+        url: `https://router.project-osrm.org/route/v1/${profile}/${routeCoordinatePair}?overview=full&steps=true&geometries=geojson&alternatives=true`,
+      },
+      ...(profile === 'driving'
+        ? [{
+            id: 'osm-routing',
+            label: 'Rute OpenStreetMap',
+            url: `https://routing.openstreetmap.de/routed-car/route/v1/driving/${routeCoordinatePair}?overview=full&steps=true&geometries=geojson&alternatives=true`,
+          }]
+        : []),
+    ];
+
+    for (const provider of routeProviders) {
+      try {
+        const routeRes = await fetch(provider.url, { signal: AbortSignal.timeout(9000) });
+        if (!routeRes.ok) continue;
+        const routeData = (await routeRes.json()) as {
           code: string;
-          routes: {
+          routes?: {
             distance: number;
             duration: number;
-            geometry: { coordinates: [number, number][] };
+            geometry?: { coordinates?: [number, number][] };
+            legs?: { steps?: { distance: number; duration: number; name?: string; maneuver?: { type?: string; modifier?: string; location?: [number, number] } }[] }[];
           }[];
         };
 
-        if (osrmData.code === 'Ok' && osrmData.routes?.length > 0) {
-          osrmData.routes.forEach((r, idx) => {
-            rawCandidates.push({
-              id: `osrm-${idx + 1}`,
-              baseLabel: idx === 0 ? 'Rute Utama (OSRM)' : `Rute Alternatif ${idx}`,
-              distanceKm: Number((r.distance / 1000).toFixed(1)),
-              durationMin: Math.max(1, Math.round(r.duration / 60)),
-              geometry: r.geometry.coordinates,
-            });
+        if (routeData.code !== 'Ok' || !routeData.routes?.length) continue;
+        const validRoutes = routeData.routes.filter((route) => (route.geometry?.coordinates?.length || 0) >= 3 && (route.legs?.flatMap((leg) => leg.steps || []).length || 0) > 0);
+        if (!validRoutes.length) continue;
+
+        validRoutes.forEach((route, index) => {
+          rawCandidates.push({
+            id: `${provider.id}-${index + 1}`,
+            baseLabel: index === 0 ? provider.label : `Rute Alternatif ${index}`,
+            distanceKm: Number((route.distance / 1000).toFixed(1)),
+            durationMin: Math.max(1, Math.round(route.duration / 60)),
+            geometry: route.geometry?.coordinates as [number, number][],
+            instructions: route.legs?.flatMap((leg) => leg.steps || []).map((step, stepIndex, steps) => normalizeInstruction(step, stepIndex, steps.length)) || [],
+            routingProvider: provider.id as EvaluatedRoute['routingProvider'],
           });
-        }
+        });
+        break;
+      } catch {
+        // Try the next routing provider.
       }
-    } catch {
-      // Fall back below
     }
 
     if (rawCandidates.length === 1) {
@@ -193,36 +283,48 @@ export async function POST(request: NextRequest) {
         const midLng = (origin[0] + destination[0]) / 2;
         const midLat = (origin[1] + destination[1]) / 2;
         const offsetLng = midLng - 0.012;
-        const detourUrl = `https://router.project-osrm.org/route/v1/${profile}/${origin[0]},${origin[1]};${offsetLng},${midLat};${destination[0]},${destination[1]}?overview=full&geometries=geojson`;
-        try {
-          const detRes = await fetch(detourUrl, { signal: AbortSignal.timeout(5000) });
-          if (detRes.ok) {
-            const detData = await detRes.json();
-            if (detData.code === 'Ok' && detData.routes?.[0]) {
-              const dr = detData.routes[0];
+        const detourPair = `${origin[0]},${origin[1]};${offsetLng},${midLat};${destination[0]},${destination[1]}`;
+        const detourProviders = routeProviders.map((provider) => ({
+          ...provider,
+          url: provider.url.replace(routeCoordinatePair, detourPair),
+        }));
+        for (const provider of detourProviders) {
+          try {
+            const detourRes = await fetch(provider.url, { signal: AbortSignal.timeout(7000) });
+            if (!detourRes.ok) continue;
+            const detourData = await detourRes.json();
+            const detour = detourData.routes?.[0];
+            if (detourData.code === 'Ok' && (detour?.geometry?.coordinates?.length || 0) >= 3) {
               rawCandidates.push({
-                id: 'osrm-detour',
+                id: `${provider.id}-detour`,
                 baseLabel: 'Rute Penghindar Titik Rawan',
-                distanceKm: Number((dr.distance / 1000).toFixed(1)),
-                durationMin: Math.max(1, Math.round(dr.duration / 60)),
-                geometry: dr.geometry.coordinates,
+                distanceKm: Number((detour.distance / 1000).toFixed(1)),
+                durationMin: Math.max(1, Math.round(detour.duration / 60)),
+                geometry: detour.geometry.coordinates,
+                instructions: detour.legs?.flatMap((leg: { steps?: never[] }) => leg.steps || []).map((step: never, stepIndex: number, steps: never[]) => normalizeInstruction(step as never, stepIndex, steps.length)) || [],
+                routingProvider: provider.id as EvaluatedRoute['routingProvider'],
               });
+              break;
             }
+          } catch {
+            // Keep the main routed geometry when a detour is unavailable.
           }
-        } catch {
-          // ignore
         }
       }
     }
 
     if (rawCandidates.length === 0) {
       const distKm = Number((haversineMeters(origin, destination) / 1000).toFixed(1));
+      const bendLng = origin[0] + (destination[0] - origin[0]) * 0.52;
+      const bendLat = origin[1] + (destination[1] - origin[1]) * 0.52;
       rawCandidates.push({
-        id: 'fallback-direct',
-        baseLabel: 'Rute Estimasi Langsung',
+        id: 'fallback-segmented',
+        baseLabel: 'Rute sementara (router tidak tersedia)',
         distanceKm: distKm,
         durationMin: Math.max(2, Math.round(distKm * 2.5)),
-        geometry: [origin, destination],
+        geometry: [origin, [bendLng, origin[1]], [bendLng, bendLat], [destination[0], bendLat], destination],
+        instructions: [],
+        routingProvider: 'fallback',
       });
     }
 
@@ -232,6 +334,8 @@ export async function POST(request: NextRequest) {
       rawCandidates[0].distanceKm,
       rawCandidates[0].durationMin,
       rawCandidates[0].geometry,
+      rawCandidates[0].instructions,
+      rawCandidates[0].routingProvider,
       selectedMode,
       verifiedReports
     );
@@ -243,7 +347,7 @@ export async function POST(request: NextRequest) {
         ...primaryEval,
         label: 'Jalur Utama (Terpantau Aman)',
         isRecommended: true,
-        badge: 'Jalur Utama Aman • 0 Titik Rawan',
+        badge: 'Jalur Utama Aman â€¢ 0 Titik Rawan',
       };
       return NextResponse.json({ routes: [mainSafeRoute] });
     }
@@ -255,6 +359,8 @@ export async function POST(request: NextRequest) {
         c.distanceKm,
         c.durationMin,
         c.geometry,
+        c.instructions,
+        c.routingProvider,
         selectedMode,
         verifiedReports
       )
@@ -286,3 +392,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Gagal menghitung rute.' }, { status: 400 });
   }
 }
+
