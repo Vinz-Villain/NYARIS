@@ -125,6 +125,7 @@ export default function HomePage() {
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [routeOptionsOpen, setRouteOptionsOpen] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
+  const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
   const [navigationActive, setNavigationActive] = useState(false);
   const [activeInstructionIndex, setActiveInstructionIndex] = useState(0);
   const [navigationComplete, setNavigationComplete] = useState(false);
@@ -141,6 +142,22 @@ export default function HomePage() {
     const json = await res.json();
     setFeatures(json.features || []);
     setReports(json.reports || []);
+  }, []);
+
+  useEffect(() => {
+    const handleOrientation = (event: DeviceOrientationEvent & { webkitCompassHeading?: number }) => {
+      if (typeof event.webkitCompassHeading === 'number') {
+        setDeviceHeading(event.webkitCompassHeading);
+      } else if (typeof event.alpha === 'number') {
+        setDeviceHeading((360 - event.alpha) % 360);
+      }
+    };
+    window.addEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
+    window.addEventListener('deviceorientation', handleOrientation as EventListener, true);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
+      window.removeEventListener('deviceorientation', handleOrientation as EventListener, true);
+    };
   }, []);
 
   useEffect(() => {
@@ -186,21 +203,29 @@ export default function HomePage() {
         (position) => {
           const coords: [number, number] = [position.coords.longitude, position.coords.latitude];
           setCurrentLocation(coords);
+          if (typeof position.coords.heading === 'number' && !Number.isNaN(position.coords.heading)) {
+            setDeviceHeading(position.coords.heading);
+          }
           setOriginCoords(coords);
           setOriginText('Lokasi saya');
           setLocationLoading(false);
+          if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
+          watchIdRef.current = navigator.geolocation.watchPosition(
+            (next) => {
+              setCurrentLocation([next.coords.longitude, next.coords.latitude]);
+              if (typeof next.coords.heading === 'number' && !Number.isNaN(next.coords.heading)) {
+                setDeviceHeading(next.coords.heading);
+              }
+            },
+            () => setLocationError('Lokasi tidak dapat diperbarui. Periksa izin lokasi perangkat.'),
+            { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+          );
           if (startNavigation && destCoords && selectedRoute?.isNavigable) {
             setNavigationComplete(false);
             setActiveInstructionIndex(0);
             setSheetExpanded(false);
             setRouteOptionsOpen(false);
             setNavigationActive(true);
-            if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
-            watchIdRef.current = navigator.geolocation.watchPosition(
-              (next) => setCurrentLocation([next.coords.longitude, next.coords.latitude]),
-              () => setLocationError('Lokasi tidak dapat diperbarui. Periksa izin lokasi perangkat.'),
-              { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
-            );
           }
         },
         () => {
@@ -212,6 +237,22 @@ export default function HomePage() {
     },
     [destCoords, selectedRoute]
   );
+
+  useEffect(() => {
+    const handleOrientation = (event: DeviceOrientationEvent & { webkitCompassHeading?: number }) => {
+      if (typeof event.webkitCompassHeading === 'number') {
+        setDeviceHeading(event.webkitCompassHeading);
+      } else if (typeof event.alpha === 'number') {
+        setDeviceHeading((360 - event.alpha) % 360);
+      }
+    };
+    window.addEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
+    window.addEventListener('deviceorientation', handleOrientation as EventListener, true);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
+      window.removeEventListener('deviceorientation', handleOrientation as EventListener, true);
+    };
+  }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -370,6 +411,7 @@ export default function HomePage() {
         onMapPick={handleMapPick}
         onSelectLocation={() => {}}
         currentLocation={currentLocation}
+        deviceHeading={deviceHeading}
         navigationActive={navigationActive}
         activeRouteGeometry={selectedRoute?.geometry || []}
       />

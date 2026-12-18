@@ -31,6 +31,7 @@ interface NyarisMapProps {
   onMapPick: (coords: [number, number]) => void;
   onSelectLocation: (id: string) => void;
   currentLocation: [number, number] | null;
+  deviceHeading?: number | null;
   navigationActive: boolean;
   activeRouteGeometry: [number, number][];
 }
@@ -63,6 +64,7 @@ export function NyarisMap({
   onMapPick,
   onSelectLocation,
   currentLocation,
+  deviceHeading = null,
   navigationActive,
   activeRouteGeometry,
 }: NyarisMapProps) {
@@ -71,6 +73,7 @@ export function NyarisMap({
   const originMarkerRef = useRef<maplibregl.Marker | null>(null);
   const destMarkerRef = useRef<maplibregl.Marker | null>(null);
   const currentMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const headingConeRef = useRef<HTMLDivElement | null>(null);
   const pickModeRef = useRef(pickMode);
   const onMapPickRef = useRef(onMapPick);
 
@@ -385,8 +388,26 @@ export function NyarisMap({
     if (currentLocation) {
       if (!currentMarkerRef.current) {
         const el = document.createElement('div');
-        el.className = 'relative flex h-5 w-5 items-center justify-center rounded-full border-[3px] border-white bg-[#1294ed] shadow-[0_0_0_7px_rgba(18,148,237,.2),0_3px_10px_rgba(15,23,42,.25)]';
-        currentMarkerRef.current = new maplibregl.Marker({ element: el })
+        el.className = 'relative flex h-24 w-24 items-center justify-center pointer-events-none';
+
+        const cone = document.createElement('div');
+        cone.className = 'absolute inset-0 transition-transform duration-150 ease-out';
+        cone.style.background = 'conic-gradient(from -32deg at 50% 50%, rgba(18, 148, 237, 0.42) 0deg, rgba(18, 148, 237, 0.14) 32deg, rgba(18, 148, 237, 0.42) 64deg, transparent 65deg)';
+        cone.style.maskImage = 'radial-gradient(circle, black 12%, transparent 62%)';
+        cone.style.webkitMaskImage = 'radial-gradient(circle, black 12%, transparent 62%)';
+        cone.style.display = deviceHeading !== null ? 'block' : 'none';
+        if (deviceHeading !== null) {
+          cone.style.transform = `rotate(${deviceHeading}deg)`;
+        }
+        headingConeRef.current = cone;
+
+        const dot = document.createElement('div');
+        dot.className = 'relative z-10 h-5 w-5 rounded-full border-[3px] border-white bg-[#1294ed] shadow-[0_0_0_5px_rgba(18,148,237,.22),0_3px_10px_rgba(15,23,42,.25)]';
+
+        el.appendChild(cone);
+        el.appendChild(dot);
+
+        currentMarkerRef.current = new maplibregl.Marker({ element: el, anchor: 'center' })
           .setLngLat(currentLocation)
           .addTo(map);
       } else {
@@ -415,8 +436,20 @@ export function NyarisMap({
     } else if (currentMarkerRef.current) {
       currentMarkerRef.current.remove();
       currentMarkerRef.current = null;
+      headingConeRef.current = null;
     }
-  }, [currentLocation, navigationActive, activeRouteGeometry]);
+  }, [currentLocation, navigationActive, activeRouteGeometry, deviceHeading]);
+
+  useEffect(() => {
+    const cone = headingConeRef.current;
+    if (!cone) return;
+    if (deviceHeading === null) {
+      cone.style.display = 'none';
+    } else {
+      cone.style.display = 'block';
+      cone.style.transform = `rotate(${deviceHeading}deg)`;
+    }
+  }, [deviceHeading]);
 
   // Origin (A) & Destination (B) Markers
   useEffect(() => {
