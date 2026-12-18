@@ -348,7 +348,7 @@ export default function HomePage() {
   );
 
   const routeSummary = selectedRoute
-    ? `${selectedRoute.durationMin} mnt â€¢ ${selectedRoute.distanceKm} km`
+    ? `${selectedRoute.durationMin} mnt • ${selectedRoute.distanceKm} km`
     : 'Pilih tujuan untuk melihat rute';
   const activeInstruction = selectedRoute?.instructions?.[activeInstructionIndex] || null;
   const remainingInstructions = selectedRoute?.instructions?.slice(activeInstructionIndex) || [];
@@ -506,7 +506,7 @@ export default function HomePage() {
 
       {/* Route preview bottom sheet */}
       {flow === 'preview' && !navigationActive && (
-        <section className={`absolute inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col rounded-t-[28px] border-t border-slate-200 bg-white shadow-[0_-12px_35px_rgba(15,23,42,.18)] transition-all sm:inset-x-4 sm:bottom-4 sm:max-h-[72dvh] sm:max-w-[520px] sm:rounded-3xl sm:border ${sheetExpanded ? 'h-[calc(100dvh-8rem-env(safe-area-inset-bottom))]' : 'h-auto'}`}>
+        <section className={`absolute inset-x-0 bottom-0 z-20 flex max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col rounded-t-[28px] border-t border-slate-200 bg-white shadow-[0_-12px_35px_rgba(15,23,42,.18)] transition-all sm:inset-x-4 sm:bottom-4 sm:max-h-[72dvh] sm:max-w-[520px] sm:rounded-3xl sm:border ${sheetExpanded ? 'h-[calc(100dvh-8rem-env(safe-area-inset-bottom))]' : 'h-auto'}`}>
           <button type="button" onClick={() => setSheetExpanded((value) => !value)} className="flex w-full justify-center pt-2 sm:hidden" aria-label="Perluas detail rute">
             <span className="h-1.5 w-12 rounded-full bg-slate-300" />
           </button>
@@ -555,21 +555,40 @@ export default function HomePage() {
                 {routeOptionsOpen && (
                   <div className="mb-3 rounded-2xl border border-cyan-200 bg-cyan-50 p-3">
                     <div className="mb-2 flex items-center justify-between">
-                      <p className="text-sm font-bold text-slate-900">Opsi rute &amp; keselamatan</p>
-                      <button type="button" onClick={() => setRouteOptionsOpen(false)} className="rounded-full p-1 text-slate-500 hover:bg-white" aria-label="Tutup opsi rute">
+                      <p className="text-sm font-bold text-slate-900">Pilihan rute</p>
+                      <button type="button" onClick={() => setRouteOptionsOpen(false)} className="rounded-full p-1 text-slate-500 hover:bg-white" aria-label="Tutup pilihan rute">
                         <X className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="space-y-2 text-xs">
-                      <div className="flex items-start gap-2 rounded-xl bg-white/80 p-2.5">
-                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                        <div><p className="font-semibold text-slate-800">Prioritaskan keselamatan</p><p className="mt-0.5 text-slate-500">NYARIS memilih rute dengan risiko paparan terendah.</p></div>
+                    {routes.length === 0 ? (
+                      <p className="text-xs text-slate-500">Belum ada pilihan rute tersedia.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {routes.map((route, index) => {
+                          const active = route.id === selectedRouteId;
+                          return (
+                            <button
+                              key={route.id}
+                              type="button"
+                              onClick={() => setSelectedRouteId(route.id)}
+                              className={`flex w-full items-center justify-between rounded-xl border p-2.5 text-left transition-colors ${active ? 'border-[#087f92] bg-white shadow-sm' : 'border-transparent bg-white/75 hover:bg-white'}`}
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-bold text-slate-900">
+                                  Pilihan {index + 1}: {route.label}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-slate-500">
+                                  {route.distanceKm} km • {route.hazardCount} titik rawan
+                                </p>
+                              </div>
+                              <span className={`ml-3 shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${active ? 'bg-[#087f92] text-white' : 'bg-slate-100 text-slate-700'}`}>
+                                {route.durationMin} mnt
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
-                      <div className="flex items-start gap-2 rounded-xl bg-white/80 p-2.5">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                        <div><p className="font-semibold text-slate-800">Hindari titik rawan terverifikasi</p><p className="mt-0.5 text-slate-500">Insiden di sekitar rute ditampilkan sebelum Anda mulai.</p></div>
-                      </div>
-                    </div>
+                    )}
                   </div>
                 )}
 
@@ -578,7 +597,7 @@ export default function HomePage() {
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Pilihan rute lain</p>
                     {routes.map((route) => (
                       <button key={route.id} type="button" onClick={() => setSelectedRouteId(route.id)} className={`flex w-full items-center justify-between rounded-xl border p-3 text-left ${route.id === selectedRouteId ? 'border-[#087f92] bg-cyan-50' : 'border-slate-200 bg-white'}`}>
-                        <span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{route.label}</span><span className="text-xs text-slate-500">{route.hazardCount} titik rawan â€¢ cakupan {route.coveragePercent}%</span></span>
+                        <span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{route.label}</span><span className="text-xs text-slate-500">{route.hazardCount} titik rawan • cakupan {route.coveragePercent}%</span></span>
                         <span className="ml-3 shrink-0 text-sm font-bold text-slate-900">{route.durationMin} mnt</span>
                       </button>
                     ))}
@@ -588,7 +607,7 @@ export default function HomePage() {
                 {sheetExpanded && (
                   <div className="mb-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
                     <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Titik rawan di rute</p><span className="text-xs text-slate-500">Cakupan {selectedRoute.coveragePercent}%</span></div>
-                    {selectedRoute.hazardHits.length === 0 ? <div className="flex items-center gap-2 text-xs text-emerald-800"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Tidak ada laporan kecelakaan atau near miss.</div> : <div className="space-y-2">{selectedRoute.hazardHits.map((hit) => <div key={hit.id} className="rounded-xl bg-white p-2.5 text-xs"><p className="font-bold text-rose-800">{hit.category}</p><p className="text-slate-600">{hit.locationName} â€¢ {hit.details}</p></div>)}</div>}
+                    {selectedRoute.hazardHits.length === 0 ? <div className="flex items-center gap-2 text-xs text-emerald-800"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Tidak ada laporan kecelakaan atau near miss.</div> : <div className="space-y-2">{selectedRoute.hazardHits.map((hit) => <div key={hit.id} className="rounded-xl bg-white p-2.5 text-xs"><p className="font-bold text-rose-800">{hit.category}</p><p className="text-slate-600">{hit.locationName} • {hit.details}</p></div>)}</div>}
                   </div>
                 )}
 
