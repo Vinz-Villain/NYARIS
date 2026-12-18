@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { computeExposureMetric } from '@/lib/exposure-engine';
 import { getAllLocations, getStore } from '@/lib/store';
+import { listReports } from '@/lib/reports-repo';
 import { TransportMode } from '@/lib/types';
 
 export async function GET(request: NextRequest) {
@@ -10,6 +11,7 @@ export async function GET(request: NextRequest) {
   const type = (searchParams.get('type') as 'near_miss' | 'crash' | 'all') || 'all';
 
   const store = getStore();
+  const { reports } = await listReports();
   const locations = getAllLocations().filter((loc) =>
     city && city !== 'all' ? loc.city.toLowerCase() === city.toLowerCase() : true
   );
@@ -17,7 +19,7 @@ export async function GET(request: NextRequest) {
   const metrics = locations.map((location) =>
     computeExposureMetric({
       location,
-      reports: store.reports,
+      reports,
       sessions: store.sessions,
       sources: store.sources,
       mode,
@@ -40,7 +42,7 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  const filteredReports = store.reports.filter((r) => {
+  const filteredReports = reports.filter((r) => {
     const loc = locations.find((l) => l.id === r.targetId);
     if (!loc) return false;
     if (mode !== 'all' && r.mode !== mode) return false;

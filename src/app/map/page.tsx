@@ -161,9 +161,13 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    // Load once, then refresh so reports submitted by other users appear without a manual reload.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchMapData();
-    // Data loading is intentionally performed once after hydration.
+    const refreshTimer = window.setInterval(() => {
+      void fetchMapData();
+    }, 15000);
+    return () => window.clearInterval(refreshTimer);
   }, [fetchMapData]);
 
   const calculateRoutes = useCallback(

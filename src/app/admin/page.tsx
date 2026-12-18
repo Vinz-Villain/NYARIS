@@ -31,7 +31,11 @@ export default function AdminPage() {
   }, [statusFilter]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
+    const refreshTimer = window.setInterval(() => {
+      void loadData();
+    }, 15000);
+    return () => window.clearInterval(refreshTimer);
   }, [loadData]);
 
   const handleModerate = async (id: string, status: 'verified' | 'rejected') => {

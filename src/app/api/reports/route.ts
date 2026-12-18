@@ -1,24 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAllLocations, getLocationById, getStore } from '@/lib/store';
+import { getAllLocations, getLocationById } from '@/lib/store';
+import { createReport, findReportByIdempotencyKey, listReports } from '@/lib/reports-repo';
 import { ReportType, TrafficReport, TransportMode } from '@/lib/types';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const status = searchParams.get('status');
-  const store = getStore();
-
-  let reports = [...store.reports].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
-
-  if (status && status !== 'all') {
-    reports = reports.filter((r) => r.status === status);
-  }
-
-  return NextResponse.json({
-    reports,
-    moderationActions: store.moderationActions,
-  });
+  const data = await listReports(status);
+  return NextResponse.json(data);
 }
 
 export async function POST(request: NextRequest) {
@@ -68,10 +57,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const store = getStore();
-
     if (idempotencyKey) {
-      const existing = store.reports.find((r) => r.idempotencyKey === idempotencyKey);
+      const existing = await findReportByIdempotencyKey(idempotencyKey);
       if (existing) {
         return NextResponse.json({ report: existing, deduplicatedRequest: true }, { status: 200 });
       }
@@ -181,7 +168,7 @@ export async function POST(request: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    store.reports.unshift(newReport);
+    await createReport(newReport);
 
     return NextResponse.json({ report: newReport }, { status: 201 });
   } catch {

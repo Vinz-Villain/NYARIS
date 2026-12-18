@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { computeExposureMetric, haversineMeters } from '@/lib/exposure-engine';
 import { getAllLocations, getStore } from '@/lib/store';
+import { listReports } from '@/lib/reports-repo';
 import { TrafficReport, TransportMode } from '@/lib/types';
 
 export interface RouteInstruction {
@@ -143,6 +144,7 @@ function evaluateRouteGeometry(
   instructions: RouteInstruction[],
   routingProvider: EvaluatedRoute['routingProvider'],
   mode: TransportMode,
+  reports: TrafficReport[],
   verifiedReports: TrafficReport[],
   departureHour: number
 ): Omit<EvaluatedRoute, 'isRecommended' | 'badge' | 'label'> & { baseLabel: string } {
@@ -184,7 +186,7 @@ function evaluateRouteGeometry(
     .map((location) =>
       computeExposureMetric({
         location,
-        reports: store.reports,
+        reports,
         sessions: store.sessions,
         sources: store.sources,
         mode,
@@ -269,7 +271,8 @@ export async function POST(request: NextRequest) {
       return Math.max(1, Math.round(osrmDurationSec * 1.85));
     };
     const store = getStore();
-    const verifiedReports = store.reports.filter((r) => r.status === 'verified');
+    const { reports } = await listReports();
+    const verifiedReports = reports.filter((r) => r.status === 'verified');
 
     const profile =
       selectedMode === 'pedestrian' ? 'foot' : selectedMode === 'bicycle' ? 'bike' : 'driving';
@@ -403,6 +406,7 @@ export async function POST(request: NextRequest) {
       rawCandidates[0].instructions,
       rawCandidates[0].routingProvider,
       selectedMode,
+      reports,
       verifiedReports,
       activeHour
     );
@@ -429,6 +433,7 @@ export async function POST(request: NextRequest) {
         c.instructions,
         c.routingProvider,
         selectedMode,
+        reports,
         verifiedReports,
         activeHour
       )

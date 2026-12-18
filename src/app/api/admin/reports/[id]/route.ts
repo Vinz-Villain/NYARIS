@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ADMIN_COOKIE_NAME, verifyAdminSessionToken } from '@/lib/auth';
-import { getStore } from '@/lib/store';
+import { moderateReport } from '@/lib/reports-repo';
 import { ReviewStatus } from '@/lib/types';
 
 export async function PATCH(
@@ -24,25 +24,10 @@ export async function PATCH(
       return NextResponse.json({ error: 'Status moderasi tidak valid.' }, { status: 400 });
     }
 
-    const store = getStore();
-    const report = store.reports.find((r) => r.id === id);
+    const report = await moderateReport(id, status, reason, actorName);
     if (!report) {
       return NextResponse.json({ error: 'Laporan tidak ditemukan.' }, { status: 404 });
     }
-
-    const oldState = report.status;
-    report.status = status;
-
-    store.moderationActions.unshift({
-      id: `mod-${Date.now().toString(36)}`,
-      actorName: actorName?.trim() || 'Moderator NYARIS',
-      entityType: 'report',
-      entityId: report.id,
-      oldState,
-      newState: status,
-      reason: reason?.trim() || `Status diubah dari ${oldState} menjadi ${status}`,
-      createdAt: new Date().toISOString(),
-    });
 
     return NextResponse.json({ report });
   } catch {
