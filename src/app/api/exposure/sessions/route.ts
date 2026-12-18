@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { ADMIN_COOKIE_NAME, verifyAdminSessionToken } from '@/lib/auth';
 import { getLocationById, getStore } from '@/lib/store';
 import { ExposureSession, TransportMode } from '@/lib/types';
 
@@ -12,6 +13,10 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const isAdmin = await verifyAdminSessionToken(request.cookies.get(ADMIN_COOKIE_NAME)?.value);
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Akses ditolak. Khusus Admin.' }, { status: 401 });
+    }
     const body = await request.json();
     const {
       targetId,
