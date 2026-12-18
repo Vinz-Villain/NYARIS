@@ -208,6 +208,25 @@ export async function POST(request: NextRequest) {
     }
 
     const selectedMode: TransportMode = mode || 'motor';
+    const estimateDurationMin = (distanceMeters: number, osrmDurationSec: number) => {
+      if (selectedMode === 'pedestrian') {
+        return Math.max(1, Math.round((distanceMeters / 1000 / 4.8) * 60));
+      }
+      if (selectedMode === 'bicycle') {
+        return Math.max(1, Math.round((distanceMeters / 1000 / 15) * 60));
+      }
+      // OSRM returns free-flow durations without urban traffic/intersections; scale for realistic ETAs.
+      return Math.max(1, Math.round((osrmDurationSec / 60) * 1.85));
+    };
+    const estimateStepDurationSec = (distanceMeters: number, osrmDurationSec: number) => {
+      if (selectedMode === 'pedestrian') {
+        return Math.max(1, Math.round(distanceMeters / (4.8 / 3.6)));
+      }
+      if (selectedMode === 'bicycle') {
+        return Math.max(1, Math.round(distanceMeters / (15 / 3.6)));
+      }
+      return Math.max(1, Math.round(osrmDurationSec * 1.85));
+    };
     const store = getStore();
     const verifiedReports = store.reports.filter((r) => r.status === 'verified');
 
@@ -263,9 +282,12 @@ export async function POST(request: NextRequest) {
             id: `${provider.id}-${index + 1}`,
             baseLabel: index === 0 ? provider.label : `Rute Alternatif ${index}`,
             distanceKm: Number((route.distance / 1000).toFixed(1)),
-            durationMin: Math.max(1, Math.round(route.duration / 60)),
+            durationMin: estimateDurationMin(route.distance, route.duration),
             geometry: route.geometry?.coordinates as [number, number][],
-            instructions: route.legs?.flatMap((leg) => leg.steps || []).map((step, stepIndex, steps) => normalizeInstruction(step, stepIndex, steps.length)) || [],
+            instructions: route.legs?.flatMap((leg) => leg.steps || []).map((step, stepIndex, steps) => {
+              const inst = normalizeInstruction(step, stepIndex, steps.length);
+              return { ...inst, durationSeconds: estimateStepDurationSec(inst.distanceMeters, inst.durationSeconds) };
+            }) || [],
             routingProvider: provider.id as EvaluatedRoute['routingProvider'],
           });
         });
@@ -299,9 +321,12 @@ export async function POST(request: NextRequest) {
                 id: `${provider.id}-detour`,
                 baseLabel: 'Rute Penghindar Titik Rawan',
                 distanceKm: Number((detour.distance / 1000).toFixed(1)),
-                durationMin: Math.max(1, Math.round(detour.duration / 60)),
+                durationMin: estimateDurationMin(detour.distance, detour.duration),
                 geometry: detour.geometry.coordinates,
-                instructions: detour.legs?.flatMap((leg: { steps?: never[] }) => leg.steps || []).map((step: never, stepIndex: number, steps: never[]) => normalizeInstruction(step as never, stepIndex, steps.length)) || [],
+                instructions: detour.legs?.flatMap((leg: { steps?: never[] }) => leg.steps || []).map((step: never, stepIndex: number, steps: never[]) => {
+                  const inst = normalizeInstruction(step as never, stepIndex, steps.length);
+                  return { ...inst, durationSeconds: estimateStepDurationSec(inst.distanceMeters, inst.durationSeconds) };
+                }) || [],
                 routingProvider: provider.id as EvaluatedRoute['routingProvider'],
               });
               break;
