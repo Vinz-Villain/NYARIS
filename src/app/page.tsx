@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import LandingPage from '@/landing/page';
 
 export const metadata: Metadata = {
-  title: 'NYARIS: Road Safety & Route Intelligence',
+  title: 'NYARIS: Keselamatan Jalan & Rute Cerdas',
   description:
-    'NYARIS helps you understand road conditions, discover potential hazards, and make safer travel decisions through data-driven route recommendations.',
+    'NYARIS membantu Anda memahami kondisi jalan, menemukan potensi bahaya, dan memilih perjalanan yang lebih aman berdasarkan data.',
 };
 
 export default function RootLandingRoute() {

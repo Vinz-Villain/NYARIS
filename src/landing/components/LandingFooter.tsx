@@ -28,8 +28,8 @@ export function LandingFooter() {
               <span className="text-base font-bold tracking-tight text-[#F6F7F3]">NYARIS</span>
             </div>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-[#E7EAE4]/85">
-              NYARIS is a road safety navigation platform combining crowdsourced hazard reports,
-              traffic exposure data, and route risk analysis.
+              NYARIS adalah platform navigasi keselamatan jalan yang menggabungkan laporan bahaya dari warga,
+              data paparan lalu lintas, dan analisis risiko rute.
             </p>
           </div>
 
@@ -44,7 +44,7 @@ export function LandingFooter() {
                     href="/map"
                     className="inline-flex min-h-[44px] items-center text-[#E7EAE4] hover:text-white hover:underline"
                   >
-                    NYARIS Map
+                    Peta NYARIS
                   </Link>
                 </li>
                 <li>
@@ -52,7 +52,7 @@ export function LandingFooter() {
                     href="/lapor"
                     className="inline-flex min-h-[44px] items-center text-[#E7EAE4] hover:text-white hover:underline"
                   >
-                    Report Hazard
+                    Laporkan Bahaya
                   </Link>
                 </li>
                 <li>
@@ -60,7 +60,7 @@ export function LandingFooter() {
                     href="/exposure"
                     className="inline-flex min-h-[44px] items-center text-[#E7EAE4] hover:text-white hover:underline"
                   >
-                    Exposure Data
+                    Data Paparan
                   </Link>
                 </li>
                 <li>
@@ -68,7 +68,7 @@ export function LandingFooter() {
                     href="/admin"
                     className="inline-flex min-h-[44px] items-center text-[#E7EAE4] hover:text-white hover:underline"
                   >
-                    Moderation
+                    Moderasi
                   </Link>
                 </li>
               </ul>
@@ -76,7 +76,7 @@ export function LandingFooter() {
 
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#E7EAE4]/70">
-                Overview
+                Ringkasan
               </p>
               <ul className="mt-3 space-y-1 text-sm">
                 <li>
@@ -84,7 +84,7 @@ export function LandingFooter() {
                     href="#problem"
                     className="inline-flex min-h-[44px] items-center text-[#E7EAE4] hover:text-white hover:underline"
                   >
-                    The Problem
+                    Masalahnya
                   </a>
                 </li>
                 <li>
@@ -92,7 +92,7 @@ export function LandingFooter() {
                     href="#mission"
                     className="inline-flex min-h-[44px] items-center text-[#E7EAE4] hover:text-white hover:underline"
                   >
-                    Mission
+                    Misi
                   </a>
                 </li>
                 <li>
@@ -100,7 +100,7 @@ export function LandingFooter() {
                     href="#how-it-works"
                     className="inline-flex min-h-[44px] items-center text-[#E7EAE4] hover:text-white hover:underline"
                   >
-                    How It Works
+                    Cara Kerja
                   </a>
                 </li>
                 <li>
@@ -108,7 +108,7 @@ export function LandingFooter() {
                     href="#features"
                     className="inline-flex min-h-[44px] items-center text-[#E7EAE4] hover:text-white hover:underline"
                   >
-                    Features
+                    Fitur
                   </a>
                 </li>
               </ul>
@@ -117,8 +117,8 @@ export function LandingFooter() {
         </div>
 
         <div className="mt-10 flex flex-col justify-between gap-2 border-t border-[#F6F7F3]/15 pt-6 text-xs text-[#E7EAE4]/75 sm:flex-row sm:items-center">
-          <p>&copy; 2026 NYARIS. Road Safety Navigation Platform.</p>
-          <p>Public map access requires no login.</p>
+          <p>&copy; 2026 NYARIS. Platform Navigasi Keselamatan Jalan.</p>
+          <p>Akses peta publik tidak memerlukan login.</p>
         </div>
       </div>
     </footer>

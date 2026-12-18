@@ -3,58 +3,58 @@ import { ScrollReveal } from './ScrollReveal';
 
 const AVAILABLE_FEATURES = [
   {
-    name: 'Digital Road Map',
+    name: 'Peta Jalan Digital',
     summary:
-      'Interactive street map showing verified crash, near-miss, and road hazard pins with origin and destination route overlays.',
+      'Peta jalan interaktif dengan penanda kecelakaan, nyaris celaka, dan bahaya jalan yang sudah diverifikasi, lengkap dengan jalur dari titik awal ke tujuan.',
     href: '/map',
-    actionLabel: 'Open map',
+    actionLabel: 'Buka peta',
   },
   {
-    name: 'Road Hazard Reporting',
+    name: 'Pelaporan Bahaya Jalan',
     summary:
-      'Structured crowdsourced form to report crashes, near-misses, faded markings, potholes, or poor lighting snapped to road lanes.',
+      'Formulir laporan warga untuk melaporkan kecelakaan, kejadian nyaris celaka, marka pudar, jalan berlubang, atau penerangan yang kurang di ruas jalan.',
     href: '/lapor',
-    actionLabel: 'Open report form',
+    actionLabel: 'Buka formulir laporan',
   },
   {
-    name: 'Risk-Based Route Recommendation',
+    name: 'Rekomendasi Rute Berbasis Risiko',
     summary:
-      'Evaluates candidate paths within hazard proximity and orders alternatives by combined hazard hits and normalized risk rate.',
+      'Menilai pilihan jalan berdasarkan kedekatannya dengan bahaya, lalu mengurutkan alternatif berdasarkan jumlah bahaya dan rasio risiko yang dinormalisasi.',
     href: '/map',
-    actionLabel: 'Compare routes',
+    actionLabel: 'Bandingkan rute',
   },
   {
-    name: 'Traffic Exposure Analysis',
+    name: 'Analisis Paparan Lalu Lintas',
     summary:
-      'Captures passage counts through manual traffic counters or CSV dataset imports so incident rates reflect real corridor load.',
+      'Menggunakan jumlah kendaraan dari pencatatan manual atau impor data CSV agar rasio insiden mencerminkan beban lalu lintas sebenarnya.',
     href: '/exposure',
-    actionLabel: 'Explore data tools',
+    actionLabel: 'Lihat alat data',
   },
   {
-    name: 'Road Condition Monitoring',
+    name: 'Pemantauan Kondisi Jalan',
     summary:
-      'Moderation queue and analytics view comparing unique deduplicated incidents against normalized rates per 10,000 passages.',
+      'Antrean moderasi dan tampilan analitik yang membandingkan insiden unik dengan rasio yang dinormalisasi per 10.000 perjalanan.',
     href: '/admin',
-    actionLabel: 'View moderation',
+    actionLabel: 'Lihat moderasi',
   },
 ];
 
 const PLANNED_FEATURES = [
   {
-    name: 'Traffic congestion detection',
-    note: 'Planned capability to factor recurring bottleneck delays into route safety context.',
+    name: 'Deteksi kemacetan lalu lintas',
+    note: 'Fitur yang direncanakan untuk memperhitungkan keterlambatan berulang akibat titik kemacetan dalam konteks keselamatan rute.',
   },
   {
-    name: 'Traffic light simulation',
-    note: 'Planned modeling feature for intersection phase analysis, not connected to live signal controllers.',
+    name: 'Simulasi lampu lalu lintas',
+    note: 'Fitur pemodelan yang direncanakan untuk menganalisis fase persimpangan, belum terhubung ke pengendali lampu lalu lintas.',
   },
   {
-    name: 'Road construction information',
-    note: 'Planned corridor alerts for scheduled lane works and maintenance zones.',
+    name: 'Informasi pekerjaan jalan',
+    note: 'Peringatan koridor yang direncanakan untuk pekerjaan lajur dan area pemeliharaan terjadwal.',
   },
   {
-    name: 'Temporary road closure information',
-    note: 'Planned detour notices when streets are closed for public works or local events.',
+    name: 'Informasi penutupan jalan sementara',
+    note: 'Pemberitahuan pengalihan yang direncanakan saat jalan ditutup untuk pekerjaan umum atau acara lokal.',
   },
 ];
 
@@ -66,15 +66,15 @@ export function FeaturesSection() {
           <div className="lg:col-span-5">
             <ScrollReveal>
               <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#4B5750]">
-                Core Features
+                Fitur Utama
               </p>
               <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#0B3B66]">
-                Built Around Measurable Road Context.
+                Dibangun dari Data Kondisi Jalan yang Terukur.
               </h2>
               <p className="mt-4 text-base leading-relaxed text-[#4B5750]">
-                NYARIS separates capabilities that are available in the workspace today from
-                features still under development, so visitors know exactly what they can use right
-                now.
+                NYARIS membedakan kemampuan yang sudah tersedia saat ini dari
+                fitur yang masih dikembangkan, sehingga Anda tahu apa yang bisa digunakan
+                sekarang.
               </p>
 
               <div className="mt-6">
@@ -82,7 +82,7 @@ export function FeaturesSection() {
                   href="/map"
                   className="inline-flex min-h-[44px] items-center rounded-md border border-[#1294ed] px-4 py-2 text-sm font-semibold text-[#1294ed] transition-colors hover:bg-[#1294ed] hover:text-[#F6F7F3]"
                 >
-                  Try the live map workspace
+                  Coba peta interaktif
                 </Link>
               </div>
             </ScrollReveal>
@@ -91,7 +91,7 @@ export function FeaturesSection() {
           <div className="lg:col-span-7">
             <div>
               <p className="mb-3 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#1294ed]">
-                Available Today
+                Tersedia Saat Ini
               </p>
               <div className="divide-y divide-[#E7EAE4] border-y border-[#E7EAE4]">
                 {AVAILABLE_FEATURES.map((feature, idx) => (
@@ -121,15 +121,15 @@ export function FeaturesSection() {
               <div className="mt-10 rounded-lg border border-[#D8DDD3] bg-[#E7EAE4]/60 p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CFD6C9] pb-3">
                   <h3 className="text-sm font-semibold uppercase tracking-[0.1em] text-[#202723]">
-                    Planned &amp; In Development
+                    Rencana &amp; Sedang Dikembangkan
                   </h3>
                   <span className="rounded bg-[#F6F7F3] px-2.5 py-1 font-mono text-[11px] font-medium text-[#C26D1F]">
-                    Roadmap Concepts
+                    Rencana Pengembangan
                   </span>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-[#4B5750] sm:text-sm">
-                  These modules are planned for future iterations and are not yet connected to live
-                  CCTV feeds or physical traffic hardware.
+                  Modul-modul ini direncanakan untuk pengembangan berikutnya dan belum terhubung ke
+                  kamera CCTV langsung atau perangkat lalu lintas fisik.
                 </p>
 
                 <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">

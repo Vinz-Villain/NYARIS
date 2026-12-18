@@ -3,27 +3,27 @@ import { ScrollReveal } from './ScrollReveal';
 const WORKFLOW_STEPS = [
   {
     number: '01',
-    title: 'Search Destination',
+    title: 'Cari Tujuan',
     description:
-      'Enter your starting point and destination, pick coordinates directly on the map, and select your travel mode.',
+      'Masukkan titik awal dan tujuan, pilih koordinat langsung di peta, lalu tentukan moda perjalanan.',
   },
   {
     number: '02',
-    title: 'Explore Available Routes',
+    title: 'Lihat Rute yang Tersedia',
     description:
-      'Review candidate paths generated for your trip, including alternative detours when a main corridor passes reported hazards.',
+      'Tinjau pilihan rute yang dibuat untuk perjalanan Anda, termasuk jalan alternatif saat rute utama melewati titik bahaya.',
   },
   {
     number: '03',
-    title: 'Understand Road Conditions',
+    title: 'Pahami Kondisi Jalan',
     description:
-      'Inspect verified crash, near-miss, and road hazard markers along each path alongside available traffic exposure context.',
+      'Lihat penanda kecelakaan, nyaris celaka, dan bahaya jalan yang sudah diverifikasi, beserta konteks paparan lalu lintas yang tersedia.',
   },
   {
     number: '04',
-    title: 'Choose Your Route',
+    title: 'Pilih Rute Anda',
     description:
-      'Compare route risk scores and hazard counts side by side so you can pick the path that fits your safety priorities.',
+      'Bandingkan skor risiko dan jumlah bahaya setiap rute agar Anda dapat memilih jalan yang sesuai dengan prioritas keselamatan.',
   },
 ];
 
@@ -34,10 +34,10 @@ export function HowItWorksSection() {
         <ScrollReveal>
           <div className="max-w-2xl">
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#4B5750]">
-              How It Works
+              Cara Kerja
             </p>
             <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#0B3B66]">
-              From Search to a Safer Route Decision in Four Waypoints.
+              Dari Pencarian hingga Pilihan Rute yang Lebih Aman dalam Empat Langkah.
             </h2>
           </div>
         </ScrollReveal>

@@ -3,33 +3,33 @@ import { ScrollReveal } from './ScrollReveal';
 const ROAD_PROBLEMS = [
   {
     code: '01',
-    title: 'Road conditions change faster than static maps',
+    title: 'Kondisi jalan berubah lebih cepat daripada peta statis',
     detail:
-      'Potholes, faded markings, and unlit corridors turn familiar daily routes into unpredictable stretches, especially after rain or after dark.',
+      'Jalan berlubang, marka yang pudar, dan ruas tanpa penerangan dapat membuat rute harian yang biasa dilalui menjadi tidak terduga, terutama setelah hujan atau saat malam hari.',
   },
   {
     code: '02',
-    title: 'High-conflict intersections and near-miss clusters',
+    title: 'Persimpangan rawan dan kumpulan kejadian nyaris celaka',
     detail:
-      'Many dangerous spots never appear in official crash statistics because near-miss events go unrecorded until a severe collision happens.',
+      'Banyak titik berbahaya tidak pernah muncul dalam statistik kecelakaan resmi karena kejadian nyaris celaka sering tidak tercatat sampai terjadi tabrakan serius.',
   },
   {
     code: '03',
-    title: 'Heavy congestion compounding mixed-traffic risk',
+    title: 'Kemacetan memperbesar risiko lalu lintas campuran',
     detail:
-      'Dense corridors force motorcycles, cars, bicycles, and pedestrians into tight merging zones with sudden braking and blind spots.',
+      'Ruas yang padat membuat sepeda motor, mobil, sepeda, dan pejalan kaki bertemu di area perpindahan lajur yang sempit, dengan pengereman mendadak dan titik buta.',
   },
   {
     code: '04',
-    title: 'Construction zones and unexpected closures',
+    title: 'Area konstruksi dan penutupan jalan yang tidak terduga',
     detail:
-      'Roadworks and temporary detours narrow available lanes and alter traffic flow without clear safety warnings ahead of time.',
+      'Pekerjaan jalan dan pengalihan sementara mempersempit lajur serta mengubah arus lalu lintas tanpa peringatan keselamatan yang jelas.',
   },
   {
     code: '05',
-    title: 'Road safety information remains scattered',
+    title: 'Informasi keselamatan jalan masih tersebar',
     detail:
-      'Reports live in separate social chats, local forums, and institutional spreadsheets instead of appearing where people actually choose their route.',
+      'Laporan tersebar di percakapan grup, forum lokal, dan spreadsheet lembaga, bukan hadir di tempat orang menentukan rute perjalanan.',
   },
 ];
 
@@ -41,15 +41,15 @@ export function ProblemSection() {
           <div className="lg:sticky lg:top-24">
             <ScrollReveal>
               <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#4B5750]">
-                The Problem
+                Masalahnya
               </p>
               <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#0B3B66]">
-                Getting There Is Not the Only Thing That Matters.
+                Sampai Tujuan Bukan Satu-satunya Hal yang Penting.
               </h2>
               <p className="mt-4 text-base leading-relaxed text-[#4B5750]">
-                Most route tools optimize strictly for travel minutes. They rarely tell you where
-                sudden lane conflicts, surface hazards, or recurring near-misses concentrate along
-                the way.
+                Sebagian besar alat pencari rute hanya mengutamakan waktu perjalanan. Jarang ada yang memberi tahu
+                di mana konflik perpindahan lajur, bahaya permukaan jalan, atau kejadian nyaris celaka berulang
+                terkonsentrasi di sepanjang perjalanan.
               </p>
             </ScrollReveal>
 
@@ -84,7 +84,7 @@ export function ProblemSection() {
                     fontSize="10"
                     fontFamily="var(--font-geist-mono), monospace"
                   >
-                    UNMAPPED EXPOSURE &amp; SCATTERED REPORTS
+                    PAPARAN BELUM TERPETAKAN &amp; LAPORAN TERSEBAR
                   </text>
                 </svg>
               </div>

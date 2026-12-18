@@ -10,10 +10,10 @@ export function PurposeSection() {
         <div className="lg:col-span-6">
           <ScrollReveal>
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#E7EAE4]/80">
-              Our Purpose &amp; SDG 3.6
+              Tujuan NYARIS
             </p>
             <h2 className="mt-3 text-[clamp(1.85rem,3.8vw,2.9rem)] font-bold leading-[1.1] tracking-[-0.025em] text-[#F6F7F3]">
-              Safer Roads, Healthier Communities.
+              Jalan Lebih Aman, Masyarakat Lebih Sehat.
             </h2>
           </ScrollReveal>
         </div>
@@ -21,23 +21,22 @@ export function PurposeSection() {
         <div className="lg:col-span-6">
           <ScrollReveal delayMs={90}>
             <p className="text-base leading-relaxed text-[#E7EAE4] sm:text-lg">
-              NYARIS starts from the idea that safe travel is part of public health. Every commute
-              exposes riders, drivers, cyclists, and pedestrians to infrastructure and traffic
-              conditions that are rarely visible on standard maps.
+              NYARIS berangkat dari gagasan bahwa perjalanan yang aman adalah bagian dari kesehatan masyarakat. Setiap perjalanan
+              membuat pengendara motor, pengemudi mobil, pesepeda, dan pejalan kaki berhadapan dengan kondisi infrastruktur serta lalu lintas
+              yang jarang terlihat di peta biasa.
             </p>
             <p className="mt-4 text-sm leading-relaxed text-[#E7EAE4]/85 sm:text-base">
-              Aligned with Sustainable Development Goal 3.6, NYARIS aims to support efforts toward
-              reducing the impact of road traffic injuries by making road risks, near-miss reports,
-              and traffic exposure context easier to inspect before and during a trip.
+              NYARIS membantu mengurangi risiko perjalanan dengan membuat informasi tentang kondisi jalan, laporan nyaris celaka,
+              dan paparan lalu lintas lebih mudah dipahami sebelum dan selama perjalanan.
             </p>
 
             <div className="mt-6 border-t border-[#F6F7F3]/15 pt-5">
               <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#E7EAE4]/75">
-                SDG 3.6 Commitment
+                Komitmen Keselamatan Jalan
               </p>
               <p className="mt-1.5 text-sm text-[#E7EAE4]/90">
-                Built as a transparent safety intelligence tool to inform everyday route choices and
-                local hazard awareness.
+                Dibangun sebagai alat informasi keselamatan yang transparan untuk membantu pilihan rute sehari-hari dan
+                meningkatkan kewaspadaan terhadap bahaya di sekitar.
               </p>
             </div>
           </ScrollReveal>

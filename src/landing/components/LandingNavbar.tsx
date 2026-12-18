@@ -4,11 +4,10 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 const SECTION_LINKS = [
-  { id: 'problem', label: 'The Problem' },
-  { id: 'mission', label: 'Mission' },
-  { id: 'how-it-works', label: 'How It Works' },
-  { id: 'features', label: 'Features' },
-  { id: 'purpose', label: 'SDG 3.6' },
+  { id: 'problem', label: 'Masalahnya' },
+  { id: 'mission', label: 'Misi' },
+  { id: 'how-it-works', label: 'Cara Kerja' },
+  { id: 'features', label: 'Fitur' },
 ];
 
 export function LandingNavbar() {
@@ -71,7 +70,7 @@ export function LandingNavbar() {
         <a
           href="#top"
           className="inline-flex min-h-[44px] items-center gap-2.5 text-[#202723]"
-          aria-label="NYARIS home"
+          aria-label="Beranda NYARIS"
         >
           <svg
             width="28"
@@ -94,7 +93,7 @@ export function LandingNavbar() {
           <span className="text-base font-bold tracking-tight text-[#0B3B66]">NYARIS</span>
         </a>
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Landing page sections">
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Bagian halaman utama">
           {SECTION_LINKS.map((item) => {
             const isActive = activeId === item.id;
             return (
@@ -125,7 +124,7 @@ export function LandingNavbar() {
             href="/map"
             className="hidden min-h-[44px] items-center rounded-md bg-[#1294ed] px-4 py-2 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#0B3B66] sm:inline-flex"
           >
-            Explore NYARIS Map
+            Buka Peta NYARIS
           </Link>
 
           <button
@@ -136,7 +135,7 @@ export function LandingNavbar() {
             aria-controls="landing-mobile-menu"
             className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-[#E7EAE4] bg-[#F6F7F3] px-3 text-sm font-medium text-[#202723] transition-colors hover:bg-[#E7EAE4] md:hidden"
           >
-            {menuOpen ? 'Close' : 'Menu'}
+            {menuOpen ? 'Tutup' : 'Menu'}
           </button>
         </div>
       </div>
@@ -144,7 +143,7 @@ export function LandingNavbar() {
       {menuOpen && (
         <nav
           id="landing-mobile-menu"
-          aria-label="Mobile navigation"
+          aria-label="Navigasi seluler"
           className="border-t border-[#E7EAE4] bg-[#F6F7F3] px-4 pb-5 pt-3 md:hidden"
         >
           <div className="flex flex-col gap-1">
@@ -163,7 +162,7 @@ export function LandingNavbar() {
                 >
                   <span>{item.label}</span>
                   {isActive && (
-                    <span className="text-xs font-semibold text-[#1294ed]">Active</span>
+                    <span className="text-xs font-semibold text-[#1294ed]">Aktif</span>
                   )}
                 </a>
               );
@@ -173,7 +172,7 @@ export function LandingNavbar() {
               onClick={() => setMenuOpen(false)}
               className="mt-2 flex min-h-[48px] items-center justify-center rounded-md bg-[#1294ed] px-4 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#0B3B66]"
             >
-              Explore NYARIS Map
+              Buka Peta NYARIS
             </Link>
           </div>
         </nav>

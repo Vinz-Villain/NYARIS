@@ -40,16 +40,16 @@ export function HeroSection() {
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
         <div className="lg:col-span-6">
           <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#4B5750]">
-            Road Safety &amp; Route Intelligence
+            Keselamatan Jalan &amp; Rute Cerdas
           </p>
 
           <h1 className="mt-4 text-[clamp(2.25rem,5vw,3.85rem)] font-bold leading-[1.06] tracking-[-0.03em] text-[#0B3B66]">
-            Every Journey Deserves a Safer Way.
+            Setiap Perjalanan Berhak Mendapatkan Rute yang Lebih Aman.
           </h1>
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-[#4B5750] sm:text-lg">
-            NYARIS helps you understand road conditions, discover potential hazards, and make
-            safer travel decisions through data-driven route recommendations.
+            NYARIS membantu Anda memahami kondisi jalan, menemukan potensi bahaya, dan membuat
+            keputusan perjalanan yang lebih aman melalui rekomendasi rute berbasis data.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -57,13 +57,13 @@ export function HeroSection() {
               href="/map"
               className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-[#1294ed] px-6 py-3 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#0B3B66]"
             >
-              Explore NYARIS Map
+              Buka Peta NYARIS
             </Link>
             <a
               href="#mission"
               className="inline-flex min-h-[48px] items-center justify-center rounded-md border border-[#202723]/25 bg-transparent px-6 py-3 text-sm font-semibold text-[#202723] transition-colors hover:border-[#1294ed] hover:bg-[#E7EAE4]/60"
             >
-              Discover Our Mission
+              Kenali Misi Kami
             </a>
           </div>
         </div>
@@ -76,10 +76,10 @@ export function HeroSection() {
             <svg
               viewBox="0 0 640 460"
               role="img"
-              aria-label="Conceptual cartographic illustration comparing an exposed road corridor with hazard markers against a lower-risk recommended route from Origin A to Destination B"
+              aria-label="Ilustrasi peta konsep yang membandingkan koridor berisiko dengan rute rekomendasi yang lebih rendah risikonya dari Titik A ke Titik B"
               className="h-auto w-full"
             >
-              <title>Conceptual NYARIS Route Risk Map</title>
+              <title>Peta Konsep Risiko Rute NYARIS</title>
 
               {/* Topographic contour lines */}
               <g fill="none" stroke="#DCE1D7" strokeWidth="1.2">
@@ -166,24 +166,24 @@ export function HeroSection() {
                 <rect x="24" y="24" width="184" height="32" rx="4" fill="#F6F7F3" stroke="#DCE1D7" />
                 <line x1="38" y1="40" x2="62" y2="40" stroke="#1294ed" strokeWidth="3.5" strokeLinecap="round" />
                 <text x="72" y="44" fill="#0B3B66">
-                  Lower-risk route
+                  Rute lebih rendah risiko
                 </text>
 
                 <rect x="24" y="64" width="184" height="32" rx="4" fill="#F6F7F3" stroke="#DCE1D7" />
                 <circle cx="48" cy="80" r="5" fill="#C26D1F" />
                 <text x="72" y="84" fill="#202723">
-                  Reported hazard zone
+                  Zona bahaya yang dilaporkan
                 </text>
               </g>
             </svg>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#DCE1D7] pt-3 text-xs text-[#4B5750]">
-              <span>Conceptual route risk visualization</span>
+              <span>Visualisasi konsep risiko rute</span>
               <Link
                 href="/map"
                 className="font-semibold text-[#1294ed] underline underline-offset-4 hover:text-[#0B3B66]"
               >
-                Open live pilot map
+                Buka peta pilot
               </Link>
             </div>
           </div>
