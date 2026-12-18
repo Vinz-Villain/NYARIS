@@ -43,7 +43,7 @@ export function HeroSection() {
             Road Safety &amp; Route Intelligence
           </p>
 
-          <h1 className="mt-4 text-[clamp(2.25rem,5vw,3.85rem)] font-bold leading-[1.06] tracking-[-0.03em] text-[#102B25]">
+          <h1 className="mt-4 text-[clamp(2.25rem,5vw,3.85rem)] font-bold leading-[1.06] tracking-[-0.03em] text-[#0B3B66]">
             Every Journey Deserves a Safer Way.
           </h1>
 
@@ -55,13 +55,13 @@ export function HeroSection() {
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link
               href="/map"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-[#163D32] px-6 py-3 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#102B25]"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-[#1294ed] px-6 py-3 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#0B3B66]"
             >
               Explore NYARIS Map
             </Link>
             <a
               href="#mission"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-md border border-[#202723]/25 bg-transparent px-6 py-3 text-sm font-semibold text-[#202723] transition-colors hover:border-[#163D32] hover:bg-[#E7EAE4]/60"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-md border border-[#202723]/25 bg-transparent px-6 py-3 text-sm font-semibold text-[#202723] transition-colors hover:border-[#1294ed] hover:bg-[#E7EAE4]/60"
             >
               Discover Our Mission
             </a>
@@ -118,7 +118,7 @@ export function HeroSection() {
               <path
                 d="M114 344 C 118 232, 134 152, 186 112 C 254 62, 344 96, 422 146 C 464 172, 492 158, 518 140"
                 fill="none"
-                stroke="#163D32"
+                stroke="#1294ed"
                 strokeWidth="5"
                 strokeLinecap="round"
                 className="ny-route-draw"
@@ -134,7 +134,7 @@ export function HeroSection() {
 
               {/* Origin A & Destination B pins */}
               <g>
-                <circle cx="114" cy="344" r="13" fill="#163D32" stroke="#F6F7F3" strokeWidth="2.5" />
+                <circle cx="114" cy="344" r="13" fill="#1294ed" stroke="#F6F7F3" strokeWidth="2.5" />
                 <text
                   x="114"
                   y="348"
@@ -147,7 +147,7 @@ export function HeroSection() {
                   A
                 </text>
 
-                <circle cx="518" cy="140" r="13" fill="#102B25" stroke="#F6F7F3" strokeWidth="2.5" />
+                <circle cx="518" cy="140" r="13" fill="#0B3B66" stroke="#F6F7F3" strokeWidth="2.5" />
                 <text
                   x="518"
                   y="144"
@@ -164,8 +164,8 @@ export function HeroSection() {
               {/* Legend tags integrated cleanly in map canvas */}
               <g fontFamily="var(--font-geist-sans), sans-serif" fontSize="11" fontWeight="600">
                 <rect x="24" y="24" width="184" height="32" rx="4" fill="#F6F7F3" stroke="#DCE1D7" />
-                <line x1="38" y1="40" x2="62" y2="40" stroke="#163D32" strokeWidth="3.5" strokeLinecap="round" />
-                <text x="72" y="44" fill="#102B25">
+                <line x1="38" y1="40" x2="62" y2="40" stroke="#1294ed" strokeWidth="3.5" strokeLinecap="round" />
+                <text x="72" y="44" fill="#0B3B66">
                   Lower-risk route
                 </text>
 
@@ -181,7 +181,7 @@ export function HeroSection() {
               <span>Conceptual route risk visualization</span>
               <Link
                 href="/map"
-                className="font-semibold text-[#163D32] underline underline-offset-4 hover:text-[#102B25]"
+                className="font-semibold text-[#1294ed] underline underline-offset-4 hover:text-[#0B3B66]"
               >
                 Open live pilot map
               </Link>

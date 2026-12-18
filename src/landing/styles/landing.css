@@ -1,10 +1,10 @@
 /* Isolated styles for the NYARIS editorial landing page (/src/landing).
- * Palette: Forest Green #163D32, Deep Green #102B25, Off White #F6F7F3,
+ * Palette: Forest Green #1294ed, Deep Green #0B3B66, Off White #F6F7F3,
  * Light Gray #E7EAE4, Charcoal #202723, plus #C26D1F hazard accent. */
 
 .nyaris-landing-root {
-  --ny-forest: #163d32;
-  --ny-deep: #102b25;
+  --ny-forest: #1294ed;
+  --ny-deep: #0B3B66;
   --ny-paper: #f6f7f3;
   --ny-stone: #e7eae4;
   --ny-ink: #202723;

@@ -6,8 +6,8 @@ export function ClosingSection() {
     <section className="bg-[#F6F7F3] py-16 sm:py-24">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         <ScrollReveal>
-          <div className="border-t border-[#163D32]/25 pt-10 sm:pt-12">
-            <h2 className="max-w-2xl text-[clamp(1.85rem,4vw,3rem)] font-bold leading-[1.08] tracking-[-0.025em] text-[#102B25]">
+          <div className="border-t border-[#1294ed]/25 pt-10 sm:pt-12">
+            <h2 className="max-w-2xl text-[clamp(1.85rem,4vw,3rem)] font-bold leading-[1.08] tracking-[-0.025em] text-[#0B3B66]">
               Your Destination Matters. So Does Your Safety.
             </h2>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-[#4B5750] sm:text-lg">
@@ -18,7 +18,7 @@ export function ClosingSection() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
                 href="/map"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-[#163D32] px-6 py-3 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#102B25]"
+                className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-[#1294ed] px-6 py-3 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#0B3B66]"
               >
                 Explore NYARIS Map
               </Link>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export function LandingFooter() {
   return (
-    <footer className="ny-dark-surface border-t border-[#163D32] bg-[#102B25] py-12 text-[#E7EAE4]">
+    <footer className="ny-dark-surface border-t border-[#1294ed] bg-[#0B3B66] py-12 text-[#E7EAE4]">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-6">
@@ -15,7 +15,7 @@ export function LandingFooter() {
                 aria-hidden="true"
                 className="shrink-0"
               >
-                <rect width="28" height="28" rx="6" fill="#163D32" />
+                <rect width="28" height="28" rx="6" fill="#1294ed" />
                 <path
                   d="M7 20C10.5 20 11.5 14 14 14C16.5 14 17.5 8 21 8"
                   stroke="#F6F7F3"
