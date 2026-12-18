@@ -4,7 +4,7 @@ export function PurposeSection() {
   return (
     <section
       id="purpose"
-      className="ny-dark-surface bg-[#102B25] py-16 text-[#F6F7F3] sm:py-24"
+      className="ny-dark-surface bg-[#0B3B66] py-16 text-[#F6F7F3] sm:py-24"
     >
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-center lg:gap-14 lg:px-8">
         <div className="lg:col-span-6">

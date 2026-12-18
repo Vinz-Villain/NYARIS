@@ -68,7 +68,7 @@ export function FeaturesSection() {
               <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#4B5750]">
                 Core Features
               </p>
-              <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#102B25]">
+              <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#0B3B66]">
                 Built Around Measurable Road Context.
               </h2>
               <p className="mt-4 text-base leading-relaxed text-[#4B5750]">
@@ -80,7 +80,7 @@ export function FeaturesSection() {
               <div className="mt-6">
                 <Link
                   href="/map"
-                  className="inline-flex min-h-[44px] items-center rounded-md border border-[#163D32] px-4 py-2 text-sm font-semibold text-[#163D32] transition-colors hover:bg-[#163D32] hover:text-[#F6F7F3]"
+                  className="inline-flex min-h-[44px] items-center rounded-md border border-[#1294ed] px-4 py-2 text-sm font-semibold text-[#1294ed] transition-colors hover:bg-[#1294ed] hover:text-[#F6F7F3]"
                 >
                   Try the live map workspace
                 </Link>
@@ -90,7 +90,7 @@ export function FeaturesSection() {
 
           <div className="lg:col-span-7">
             <div>
-              <p className="mb-3 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#163D32]">
+              <p className="mb-3 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#1294ed]">
                 Available Today
               </p>
               <div className="divide-y divide-[#E7EAE4] border-y border-[#E7EAE4]">
@@ -107,7 +107,7 @@ export function FeaturesSection() {
                       </div>
                       <Link
                         href={feature.href}
-                        className="inline-flex min-h-[44px] shrink-0 items-center text-sm font-semibold text-[#163D32] underline underline-offset-4 hover:text-[#102B25]"
+                        className="inline-flex min-h-[44px] shrink-0 items-center text-sm font-semibold text-[#1294ed] underline underline-offset-4 hover:text-[#0B3B66]"
                       >
                         {feature.actionLabel}
                       </Link>

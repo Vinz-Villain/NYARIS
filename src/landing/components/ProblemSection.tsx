@@ -43,7 +43,7 @@ export function ProblemSection() {
               <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#4B5750]">
                 The Problem
               </p>
-              <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#102B25]">
+              <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#0B3B66]">
                 Getting There Is Not the Only Thing That Matters.
               </h2>
               <p className="mt-4 text-base leading-relaxed text-[#4B5750]">
@@ -98,7 +98,7 @@ export function ProblemSection() {
               <ScrollReveal key={item.code} delayMs={idx * 60}>
                 <article className="grid grid-cols-1 gap-2 py-6 sm:grid-cols-12 sm:gap-6">
                   <div className="sm:col-span-2">
-                    <span className="font-mono text-xs font-semibold tabular-nums text-[#163D32]">
+                    <span className="font-mono text-xs font-semibold tabular-nums text-[#1294ed]">
                       {item.code}
                     </span>
                   </div>

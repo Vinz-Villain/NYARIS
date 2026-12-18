@@ -36,7 +36,7 @@ export function HowItWorksSection() {
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#4B5750]">
               How It Works
             </p>
-            <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#102B25]">
+            <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#0B3B66]">
               From Search to a Safer Route Decision in Four Waypoints.
             </h2>
           </div>
@@ -56,13 +56,13 @@ export function HowItWorksSection() {
                   <div className="flex items-start gap-4 lg:block">
                     {/* Vertical connector on mobile */}
                     <div className="relative flex flex-col items-center lg:block">
-                      <span className="relative z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#163D32] bg-[#F6F7F3] font-mono text-xs font-bold tabular-nums text-[#163D32]">
+                      <span className="relative z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#1294ed] bg-[#F6F7F3] font-mono text-xs font-bold tabular-nums text-[#1294ed]">
                         {step.number}
                       </span>
                     </div>
 
                     <div className="flex-1 pt-0.5 lg:pt-6">
-                      <h3 className="text-lg font-semibold leading-snug text-[#102B25]">
+                      <h3 className="text-lg font-semibold leading-snug text-[#0B3B66]">
                         {step.title}
                       </h3>
                       <p className="mt-2 text-sm leading-relaxed text-[#4B5750]">

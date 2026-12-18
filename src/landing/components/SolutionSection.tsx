@@ -7,10 +7,10 @@ export function SolutionSection() {
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
           <div className="lg:col-span-5">
             <ScrollReveal>
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#163D32]">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#1294ed]">
                 Introducing NYARIS
               </p>
-              <h2 className="mt-3 text-[clamp(1.85rem,3.6vw,2.85rem)] font-bold leading-[1.1] tracking-[-0.025em] text-[#102B25]">
+              <h2 className="mt-3 text-[clamp(1.85rem,3.6vw,2.85rem)] font-bold leading-[1.1] tracking-[-0.025em] text-[#0B3B66]">
                 Meet NYARIS.
               </h2>
             </ScrollReveal>
@@ -37,7 +37,7 @@ export function SolutionSection() {
                   <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#4B5750]">
                     Input 01
                   </p>
-                  <p className="mt-2 text-base font-semibold text-[#102B25]">Road Reports</p>
+                  <p className="mt-2 text-base font-semibold text-[#0B3B66]">Road Reports</p>
                   <p className="mt-1 text-sm leading-relaxed text-[#4B5750]">
                     Crashes, near-miss events, and physical hazards deduplicated by time and radius.
                   </p>
@@ -47,13 +47,13 @@ export function SolutionSection() {
                   <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#4B5750]">
                     Input 02
                   </p>
-                  <p className="mt-2 text-base font-semibold text-[#102B25]">Traffic Exposure</p>
+                  <p className="mt-2 text-base font-semibold text-[#0B3B66]">Traffic Exposure</p>
                   <p className="mt-1 text-sm leading-relaxed text-[#4B5750]">
                     Passage counts from manual counters or CSV datasets to contextualize road load.
                   </p>
                 </div>
 
-                <div className="bg-[#163D32] p-5 text-[#F6F7F3]">
+                <div className="bg-[#1294ed] p-5 text-[#F6F7F3]">
                   <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#E7EAE4]/80">
                     Output
                   </p>

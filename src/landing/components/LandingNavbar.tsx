@@ -81,7 +81,7 @@ export function LandingNavbar() {
             aria-hidden="true"
             className="shrink-0"
           >
-            <rect width="28" height="28" rx="6" fill="#163D32" />
+            <rect width="28" height="28" rx="6" fill="#1294ed" />
             <path
               d="M7 20C10.5 20 11.5 14 14 14C16.5 14 17.5 8 21 8"
               stroke="#F6F7F3"
@@ -91,7 +91,7 @@ export function LandingNavbar() {
             <circle cx="7" cy="20" r="2.2" fill="#F6F7F3" />
             <circle cx="21" cy="8" r="2.2" fill="#C26D1F" />
           </svg>
-          <span className="text-base font-bold tracking-tight text-[#102B25]">NYARIS</span>
+          <span className="text-base font-bold tracking-tight text-[#0B3B66]">NYARIS</span>
         </a>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Landing page sections">
@@ -104,14 +104,14 @@ export function LandingNavbar() {
                 aria-current={isActive ? 'location' : undefined}
                 className={`relative inline-flex min-h-[44px] items-center px-3 text-sm font-medium transition-colors ${
                   isActive
-                    ? 'text-[#163D32]'
+                    ? 'text-[#1294ed]'
                     : 'text-[#4B5750] hover:text-[#202723]'
                 }`}
               >
                 <span>{item.label}</span>
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-x-3 bottom-2 h-[2px] bg-[#163D32] transition-transform duration-200 origin-left ${
+                  className={`absolute inset-x-3 bottom-2 h-[2px] bg-[#1294ed] transition-transform duration-200 origin-left ${
                     isActive ? 'scale-x-100' : 'scale-x-0'
                   }`}
                 />
@@ -123,7 +123,7 @@ export function LandingNavbar() {
         <div className="flex items-center gap-2">
           <Link
             href="/map"
-            className="hidden min-h-[44px] items-center rounded-md bg-[#163D32] px-4 py-2 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#102B25] sm:inline-flex"
+            className="hidden min-h-[44px] items-center rounded-md bg-[#1294ed] px-4 py-2 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#0B3B66] sm:inline-flex"
           >
             Explore NYARIS Map
           </Link>
@@ -157,13 +157,13 @@ export function LandingNavbar() {
                   onClick={() => setMenuOpen(false)}
                   className={`flex min-h-[44px] items-center justify-between rounded-md px-3 text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-[#E7EAE4] text-[#163D32]'
+                      ? 'bg-[#E7EAE4] text-[#1294ed]'
                       : 'text-[#202723] hover:bg-[#E7EAE4]/60'
                   }`}
                 >
                   <span>{item.label}</span>
                   {isActive && (
-                    <span className="text-xs font-semibold text-[#163D32]">Active</span>
+                    <span className="text-xs font-semibold text-[#1294ed]">Active</span>
                   )}
                 </a>
               );
@@ -171,7 +171,7 @@ export function LandingNavbar() {
             <Link
               href="/map"
               onClick={() => setMenuOpen(false)}
-              className="mt-2 flex min-h-[48px] items-center justify-center rounded-md bg-[#163D32] px-4 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#102B25]"
+              className="mt-2 flex min-h-[48px] items-center justify-center rounded-md bg-[#1294ed] px-4 text-sm font-semibold text-[#F6F7F3] transition-colors hover:bg-[#0B3B66]"
             >
               Explore NYARIS Map
             </Link>
