@@ -1,31 +1,15 @@
-import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+﻿import type { Metadata } from 'next';
 import './globals.css';
 import { Navbar } from '@/components/Navbar';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-});
-
 export const metadata: Metadata = {
-  title: 'NYARIS â€” Navigasi & Peta Titik Rawan Lalu Lintas',
-  description:
-    'Peta navigasi A ke B dengan deteksi titik rawan kecelakaan & near-miss, serta rekomendasi rute minim titik rawan (SDG 3.6).',
+  title: 'NYARIS — Navigasi & Peta Titik Rawan Lalu Lintas.',
+  description: 'Peta navigasi A ke B dengan deteksi titik rawan kecelakaan & near-miss.',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="id" suppressHydrationWarning className="h-full antialiased">
       <head>
         <link rel="preconnect" href="https://tiles.openfreemap.org" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://tiles.openfreemap.org" />
