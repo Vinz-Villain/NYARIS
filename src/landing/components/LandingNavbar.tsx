@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -72,24 +73,13 @@ export function LandingNavbar() {
           className="inline-flex min-h-[44px] items-center gap-2.5 text-[#202723]"
           aria-label="Beranda NYARIS"
         >
-          <svg
-            width="28"
-            height="28"
-            viewBox="0 0 28 28"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0"
-          >
-            <rect width="28" height="28" rx="6" fill="#1294ed" />
-            <path
-              d="M7 20C10.5 20 11.5 14 14 14C16.5 14 17.5 8 21 8"
-              stroke="#F6F7F3"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-            />
-            <circle cx="7" cy="20" r="2.2" fill="#F6F7F3" />
-            <circle cx="21" cy="8" r="2.2" fill="#C26D1F" />
-          </svg>
+          <Image
+            src="/nyaris-logo.png"
+            alt="Logo NYARIS"
+            width={40}
+            height={40}
+            className="h-10 w-10 object-contain"
+          />
           <span className="text-base font-bold tracking-tight text-[#0B3B66]">NYARIS</span>
         </a>
 
