@@ -30,6 +30,7 @@ export interface EvaluatedRoute {
     id: string;
     type: string;
     category: string;
+    cause?: string;
     locationName: string;
     details: string;
     coordinates: [number, number];
@@ -154,6 +155,7 @@ function evaluateRouteGeometry(
       id: r.id,
       type: r.type,
       category: r.category,
+      cause: r.cause,
       locationName: r.locationName,
       details: r.details,
       coordinates: r.coordinates,

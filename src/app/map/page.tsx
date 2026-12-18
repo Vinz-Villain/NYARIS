@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -75,6 +75,7 @@ interface EvaluatedRoute {
     id: string;
     type: string;
     category: string;
+    cause?: string;
     locationName: string;
     details: string;
     coordinates: [number, number];
@@ -604,10 +605,30 @@ export default function HomePage() {
                   </div>
                 )}
 
+                {selectedRoute.hazardHits.length > 0 && (
+                  <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Insight Risiko Jalur</p>
+                    <div className="mt-1.5 space-y-1.5">
+                      {selectedRoute.hazardHits.slice(0, 3).map((hit) => (
+                        <p key={hit.id} className="text-xs leading-relaxed text-amber-950">
+                          Jika melewati jalur ini ({hit.locationName}), berisiko terjadi{' '}
+                          <span className="font-bold">{hit.category}</span>
+                          {hit.cause ? (
+                            <>
+                              {' '}yang disebabkan oleh <span className="font-bold">{hit.cause}</span>
+                            </>
+                          ) : null}
+                          .
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {sheetExpanded && (
                   <div className="mb-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
                     <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Titik rawan di rute</p><span className="text-xs text-slate-500">Cakupan {selectedRoute.coveragePercent}%</span></div>
-                    {selectedRoute.hazardHits.length === 0 ? <div className="flex items-center gap-2 text-xs text-emerald-800"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Tidak ada laporan kecelakaan atau near miss.</div> : <div className="space-y-2">{selectedRoute.hazardHits.map((hit) => <div key={hit.id} className="rounded-xl bg-white p-2.5 text-xs"><p className="font-bold text-rose-800">{hit.category}</p><p className="text-slate-600">{hit.locationName} • {hit.details}</p></div>)}</div>}
+                    {selectedRoute.hazardHits.length === 0 ? <div className="flex items-center gap-2 text-xs text-emerald-800"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Tidak ada laporan kecelakaan atau near miss.</div> : <div className="space-y-2">{selectedRoute.hazardHits.map((hit) => <div key={hit.id} className="rounded-xl bg-white p-2.5 text-xs"><p className="font-bold text-rose-800">{hit.category}</p>{hit.cause && <p className="text-amber-700 font-semibold">Sebab: {hit.cause}</p>}<p className="text-slate-600">{hit.locationName} • {hit.details}</p></div>)}</div>}
                   </div>
                 )}
 
