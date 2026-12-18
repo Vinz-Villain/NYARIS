@@ -1,34 +1,58 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, MapPin, Send } from 'lucide-react';
-import { AggregateMetric, ReportType, TransportMode } from '@/lib/types';
+import { ReportType, TransportMode } from '@/lib/types';
+
+const ReportMapPicker = dynamic(
+  () => import('@/components/ReportMapPicker').then((mod) => mod.ReportMapPicker),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 w-full animate-pulse rounded-2xl border border-slate-200 bg-slate-100 sm:h-72 flex items-center justify-center text-xs text-slate-500">
+        Memuat peta...
+      </div>
+    ),
+  }
+);
+
+function getLocalDateString() {
+  const now = new Date();
+  const offsetMs = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+}
+
+function getLocalTimeString() {
+  const now = new Date();
+  const offsetMs = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offsetMs).toISOString().slice(11, 16);
+}
 
 function LaporFormContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const initialTarget = searchParams.get('targetId') || 'seg-sda-ahmad-yani';
 
-  const [locations, setLocations] = useState<AggregateMetric[]>([]);
   const [reporterName, setReporterName] = useState('');
   const [type, setType] = useState<ReportType>('near_miss');
   const [category, setCategory] = useState('Pemotongan Jalur Mendadak');
-  const [targetId, setTargetId] = useState(initialTarget);
+  const [cause, setCause] = useState('Lampu jalan mati / minim penerangan');
+  const [customCause, setCustomCause] = useState('');
+  const [pickedCoords, setPickedCoords] = useState<[number, number] | null>(null);
+  const [occurredDate, setOccurredDate] = useState(getLocalDateString);
+  const [occurredTime, setOccurredTime] = useState(getLocalTimeString);
   const [mode, setMode] = useState<TransportMode>('motor');
   const [details, setDetails] = useState('');
   const [autoVerify, setAutoVerify] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
-  useEffect(() => {
-    fetch('/api/map?city=all')
-      .then((r) => r.json())
-      .then((d) => setLocations(d.metrics || []));
-  }, []);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!pickedCoords) {
+      setFeedback({ ok: false, msg: 'Silakan klik pada peta untuk menandai titik lokasi kejadian.' });
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
 
@@ -40,11 +64,16 @@ function LaporFormContent() {
           reporterName,
           type,
           category,
-          targetId,
+          cause: cause === 'Lainnya' ? customCause.trim() : cause,
+          coordinates: pickedCoords,
+          occurredAt:
+            occurredDate && occurredTime
+              ? new Date(`${occurredDate}T${occurredTime}`).toISOString()
+              : new Date().toISOString(),
           mode,
           details,
           autoVerify,
-          idempotencyKey: `${targetId}-${Date.now()}`,
+          idempotencyKey: `${pickedCoords[0]}-${pickedCoords[1]}-${Date.now()}`,
         }),
       });
       const json = await res.json();
@@ -80,6 +109,7 @@ function LaporFormContent() {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
@@ -113,19 +143,68 @@ function LaporFormContent() {
           <div>
             <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
               <MapPin className="h-3.5 w-3.5 text-rose-600" />
-              <span>Lokasi Ruas Jalan / Simpang</span>
+              <span>Tandai Titik Lokasi di Peta</span>
+            </label>
+            <ReportMapPicker value={pickedCoords} onChange={setPickedCoords} />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="occurred-date" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Tanggal Kejadian
+              </label>
+              <input
+                id="occurred-date"
+                type="date"
+                value={occurredDate}
+                onChange={(e) => setOccurredDate(e.target.value)}
+                required
+                className="w-full rounded-2xl border border-transparent bg-[#f4f8fb] px-4 py-3 text-sm text-slate-900 outline-none ring-1 ring-slate-100 transition focus:border-[#1294ed] focus:bg-white focus:ring-blue-100"
+              />
+            </div>
+            <div>
+              <label htmlFor="occurred-time" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Jam Kejadian
+              </label>
+              <input
+                id="occurred-time"
+                type="time"
+                value={occurredTime}
+                onChange={(e) => setOccurredTime(e.target.value)}
+                required
+                className="w-full rounded-2xl border border-transparent bg-[#f4f8fb] px-4 py-3 text-sm text-slate-900 outline-none ring-1 ring-slate-100 transition focus:border-[#1294ed] focus:bg-white focus:ring-blue-100"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="report-cause" className="mb-1.5 block text-xs font-semibold text-slate-700">
+              Sebab Kejadian
             </label>
             <select
-              value={targetId}
-              onChange={(e) => setTargetId(e.target.value)}
+              id="report-cause"
+              value={cause}
+              onChange={(e) => setCause(e.target.value)}
               className="w-full rounded-2xl border border-transparent bg-[#f4f8fb] px-4 py-3 text-sm text-slate-900 outline-none ring-1 ring-slate-100 transition focus:border-[#1294ed] focus:bg-white focus:ring-blue-100"
             >
-              {locations.map((loc) => (
-                <option key={loc.targetId} value={loc.targetId}>
-                  [{loc.city}] {loc.locationName}
-                </option>
-              ))}
+              <option value="Lampu jalan mati / minim penerangan">Lampu jalan mati / minim penerangan</option>
+              <option value="Tanjakan / Turunan Curam">Tanjakan / Turunan Curam</option>
+              <option value="Belokan Tajam / Blind Spot">Belokan Tajam / Blind Spot</option>
+              <option value="Jalan Berlubang / Rusak">Jalan Berlubang / Rusak</option>
+              <option value="Jalan Licin / Genangan Air">Jalan Licin / Genangan Air</option>
+              <option value="Rambu / Marka Tidak Jelas">Rambu / Marka Tidak Jelas</option>
+              <option value="Lainnya">Lainnya (ketik manual)</option>
             </select>
+            {cause === 'Lainnya' && (
+              <input
+                type="text"
+                value={customCause}
+                onChange={(e) => setCustomCause(e.target.value)}
+                placeholder="Tuliskan sebab kejadian..."
+                required
+                className="mt-2 w-full rounded-2xl border border-transparent bg-[#f4f8fb] px-4 py-3 text-sm text-slate-900 outline-none ring-1 ring-slate-100 transition focus:border-[#1294ed] focus:bg-white focus:ring-blue-100"
+              />
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

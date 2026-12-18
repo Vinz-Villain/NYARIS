@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getLocationById, getStore } from '@/lib/store';
+import { getAllLocations, getLocationById, getStore } from '@/lib/store';
 import { ReportType, TrafficReport, TransportMode } from '@/lib/types';
 
 export async function GET(request: NextRequest) {
@@ -28,7 +28,9 @@ export async function POST(request: NextRequest) {
       reporterName,
       type,
       category,
+      cause,
       targetId,
+      coordinates,
       occurredAt,
       mode,
       details,
@@ -38,7 +40,9 @@ export async function POST(request: NextRequest) {
       reporterName?: string;
       type?: ReportType;
       category?: string;
+      cause?: string;
       targetId?: string;
+      coordinates?: [number, number];
       occurredAt?: string;
       mode?: TransportMode;
       details?: string;
@@ -49,8 +53,13 @@ export async function POST(request: NextRequest) {
     if (!type || !['near_miss', 'crash', 'hazard'].includes(type)) {
       return NextResponse.json({ error: 'Tipe laporan tidak valid.' }, { status: 400 });
     }
-    if (!targetId) {
-      return NextResponse.json({ error: 'Lokasi jalan/simpang wajib dipilih.' }, { status: 400 });
+    const hasCoords =
+      Array.isArray(coordinates) &&
+      coordinates.length === 2 &&
+      typeof coordinates[0] === 'number' &&
+      typeof coordinates[1] === 'number';
+    if (!targetId && !hasCoords) {
+      return NextResponse.json({ error: 'Titik lokasi pada peta wajib dipilih.' }, { status: 400 });
     }
     if (!details || details.trim().length < 8) {
       return NextResponse.json(
@@ -68,15 +77,37 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const location = getLocationById(targetId);
+    let location = targetId ? getLocationById(targetId) : undefined;
+    if (!location && hasCoords) {
+      const allLocs = getAllLocations();
+      let bestDist = Infinity;
+      for (const loc of allLocs) {
+        const refCoord =
+          loc.targetKind === 'intersection'
+            ? loc.coordinates
+            : loc.coordinates[Math.floor(loc.coordinates.length / 2)];
+        const dLng = refCoord[0] - coordinates![0];
+        const dLat = refCoord[1] - coordinates![1];
+        const dist = dLng * dLng + dLat * dLat;
+        if (dist < bestDist) {
+          bestDist = dist;
+          location = loc;
+        }
+      }
+    }
     if (!location) {
       return NextResponse.json({ error: 'Lokasi tidak ditemukan.' }, { status: 404 });
     }
 
-    let coords: [number, number] =
-      location.targetKind === 'intersection'
+    let coords: [number, number] = hasCoords
+      ? [coordinates![0], coordinates![1]]
+      : location.targetKind === 'intersection'
         ? location.coordinates
         : location.coordinates[Math.floor(location.coordinates.length / 2)];
+
+    let resolvedLocationName = hasCoords
+      ? `Titik (${coords[1].toFixed(5)}, ${coords[0].toFixed(5)})`
+      : location.name;
 
     // Snap coordinates to the nearest actual road lane via OSRM
     try {
@@ -86,12 +117,50 @@ export async function POST(request: NextRequest) {
       );
       if (snapRes.ok) {
         const snapData = await snapRes.json();
-        if (snapData.code === 'Ok' && snapData.waypoints?.[0]?.location) {
-          coords = snapData.waypoints[0].location as [number, number];
+        if (snapData.code === 'Ok' && snapData.waypoints?.[0]) {
+          const wp = snapData.waypoints[0];
+          if (wp.location) {
+            coords = wp.location as [number, number];
+          }
+          if (typeof wp.name === 'string' && wp.name.trim().length > 0) {
+            resolvedLocationName = wp.name.trim();
+          }
         }
       }
     } catch {
-      // keep fallback coordinates if OSRM is unreachable
+      // keep fallback coordinates and name if OSRM is unreachable
+    }
+
+    // If OSRM did not return a street name, reverse-geocode via Nominatim
+    if (hasCoords && resolvedLocationName.startsWith('Titik (')) {
+      try {
+        const nomRes = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coords[1]}&lon=${coords[0]}&zoom=18&addressdetails=1`,
+          {
+            headers: { 'User-Agent': 'NYARIS-TrafficSafety/1.0' },
+            signal: AbortSignal.timeout(3000),
+          }
+        );
+        if (nomRes.ok) {
+          const nomData = await nomRes.json();
+          const addr = nomData?.address;
+          const roadName =
+            addr?.road ||
+            addr?.pedestrian ||
+            addr?.residential ||
+            addr?.suburb ||
+            addr?.village ||
+            addr?.town ||
+            addr?.city_district;
+          if (typeof roadName === 'string' && roadName.trim().length > 0) {
+            resolvedLocationName = roadName.trim();
+          } else if (typeof nomData?.display_name === 'string' && nomData.display_name.trim().length > 0) {
+            resolvedLocationName = nomData.display_name.split(',')[0].trim();
+          }
+        }
+      } catch {
+        // keep coordinate fallback if Nominatim is unreachable
+      }
     }
 
     const newReport: TrafficReport = {
@@ -99,9 +168,10 @@ export async function POST(request: NextRequest) {
       reporterName: reporterName?.trim() || 'Warga Anonim',
       type,
       category: category?.trim() || (type === 'hazard' ? 'Kondisi Jalan' : 'Konflik Lalu Lintas'),
+      cause: cause?.trim() || undefined,
       targetKind: location.targetKind,
       targetId: location.id,
-      locationName: location.name,
+      locationName: resolvedLocationName,
       coordinates: coords,
       occurredAt: occurredAt || new Date().toISOString(),
       mode: mode || 'motor',

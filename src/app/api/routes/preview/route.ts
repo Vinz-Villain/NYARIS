@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { computeExposureMetric, haversineMeters } from '@/lib/exposure-engine';
 import { getAllLocations, getStore } from '@/lib/store';
 import { TrafficReport, TransportMode } from '@/lib/types';
@@ -106,6 +106,33 @@ function normalizeInstruction(
   };
 }
 
+function isNightHour(hour: number): boolean {
+  return hour >= 18 || hour < 6;
+}
+
+function getTimeMultiplier(report: TrafficReport, departureHour: number): number {
+  const departNight = isNightHour(departureHour);
+  const causeText = (report.cause || '').toLowerCase();
+  const isLightingIssue =
+    causeText.includes('lampu') ||
+    causeText.includes('penerangan') ||
+    causeText.includes('gelap');
+
+  if (isLightingIssue) {
+    return departNight ? 1.8 : 0.2;
+  }
+
+  if (report.occurredAt) {
+    const reportHour = new Date(report.occurredAt).getHours();
+    if (!Number.isNaN(reportHour)) {
+      const reportNight = isNightHour(reportHour);
+      return departNight === reportNight ? 1.3 : 0.7;
+    }
+  }
+
+  return 1.0;
+}
+
 function evaluateRouteGeometry(
   id: string,
   baseLabel: string,
@@ -115,7 +142,8 @@ function evaluateRouteGeometry(
   instructions: RouteInstruction[],
   routingProvider: EvaluatedRoute['routingProvider'],
   mode: TransportMode,
-  verifiedReports: TrafficReport[]
+  verifiedReports: TrafficReport[],
+  departureHour: number
 ): Omit<EvaluatedRoute, 'isRecommended' | 'badge' | 'label'> & { baseLabel: string } {
   const store = getStore();
   const allLocations = getAllLocations();
@@ -167,7 +195,13 @@ function evaluateRouteGeometry(
   const coveragePercent =
     metrics.length > 0 ? Math.round((available.length / metrics.length) * 100) : 0;
 
-  const riskScore = Number((hazardHits.length * 10 + (maxRate ?? 0) * 2).toFixed(2));
+  const weightedHazardScore = hazardHits.reduce((sum, hit) => {
+    const rep = verifiedReports.find((r) => r.id === hit.id);
+    const mult = rep ? getTimeMultiplier(rep, departureHour) : 1;
+    return sum + 10 * mult;
+  }, 0);
+
+  const riskScore = Number((weightedHazardScore + (maxRate ?? 0) * 2).toFixed(2));
 
   return {
     id,
@@ -194,11 +228,16 @@ function evaluateRouteGeometry(
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { origin, destination, mode } = body as {
+    const { origin, destination, mode, departureHour } = body as {
       origin?: [number, number];
       destination?: [number, number];
       mode?: TransportMode;
+      departureHour?: number;
     };
+    const activeHour =
+      typeof departureHour === 'number' && departureHour >= 0 && departureHour <= 23
+        ? Math.floor(departureHour)
+        : new Date().getHours();
 
     if (!origin || !destination) {
       return NextResponse.json(
@@ -362,7 +401,8 @@ export async function POST(request: NextRequest) {
       rawCandidates[0].instructions,
       rawCandidates[0].routingProvider,
       selectedMode,
-      verifiedReports
+      verifiedReports,
+      activeHour
     );
 
     // Revisi #4: Jika jalur utama sudah terpantau aman (0 titik rawan),
@@ -387,7 +427,8 @@ export async function POST(request: NextRequest) {
         c.instructions,
         c.routingProvider,
         selectedMode,
-        verifiedReports
+        verifiedReports,
+        activeHour
       )
     );
 

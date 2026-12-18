@@ -37,6 +37,7 @@ export interface TrafficReport {
   reporterName: string;
   type: ReportType;
   category: string;
+  cause?: string;
   targetKind: TargetKind;
   targetId: string;
   locationName: string;

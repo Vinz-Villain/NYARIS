@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
@@ -210,9 +210,11 @@ export function NyarisMap({
         const props = feat.properties as {
           type: string;
           category: string;
+          cause?: string;
           locationName: string;
           details: string;
           mode: string;
+          occurredAt?: string;
           targetId: string;
         };
 
@@ -229,6 +231,16 @@ export function NyarisMap({
               ? 'background:#fef9c3;color:#a16207;'
               : 'background:#ffedd5;color:#c2410c;';
 
+        const formattedTime = props.occurredAt
+          ? new Date(props.occurredAt).toLocaleString('id-ID', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : null;
+
         new maplibregl.Popup({ offset: 12 })
           .setLngLat(feat.geometry.coordinates as [number, number])
           .setHTML(
@@ -236,8 +248,9 @@ export function NyarisMap({
               <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-weight:700;font-size:10px;${badgeColor}">${typeLabel}</span>
               <div style="font-weight:700;margin-top:6px;color:#0f172a;">${props.category}</div>
               <div style="font-size:11px;color:#475569;margin-top:2px;">${props.locationName}</div>
+              ${props.cause ? `<div style="margin-top:4px;font-size:11px;color:#b45309;font-weight:600;">Sebab: ${props.cause}</div>` : ''}
               <div style="margin-top:6px;color:#334155;line-height:1.4;">${props.details}</div>
-              <div style="margin-top:6px;font-size:10px;color:#64748b;">Moda: ${props.mode}</div>
+              <div style="margin-top:6px;font-size:10px;color:#64748b;">Moda: ${props.mode}${formattedTime ? ` • ${formattedTime}` : ''}</div>
             </div>`
           )
           .addTo(map);
@@ -327,9 +340,11 @@ export function NyarisMap({
             id: r.id,
             type: r.type,
             category: r.category,
+            cause: r.cause,
             locationName: r.locationName,
             details: r.details,
             mode: r.mode,
+            occurredAt: r.occurredAt,
             targetId: r.targetId,
           },
           geometry: {
