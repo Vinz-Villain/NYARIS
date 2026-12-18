@@ -414,7 +414,7 @@ export async function POST(request: NextRequest) {
         ...primaryEval,
         label: 'Jalur Utama (Terpantau Aman)',
         isRecommended: true,
-        badge: 'Jalur Utama Aman â€¢ 0 Titik Rawan',
+        badge: 'Jalur Utama Aman • 0 Titik Rawan',
       };
       return NextResponse.json({ routes: [mainSafeRoute] });
     }
@@ -434,13 +434,25 @@ export async function POST(request: NextRequest) {
       )
     );
 
-    evaluated.sort((a, b) => a.riskScore - b.riskScore || a.durationMin - b.durationMin);
+    const primaryId = rawCandidates[0].id;
+
+    evaluated.sort(
+      (a, b) =>
+        Number(b.isNavigable) - Number(a.isNavigable) ||
+        a.riskScore - b.riskScore ||
+        a.durationMin - b.durationMin
+    );
 
     const routes: EvaluatedRoute[] = evaluated.map((r, idx) => {
       const isRecommended = idx === 0;
+      const isPrimary = r.id === primaryId;
       const label = isRecommended
-        ? 'Rekomendasi NYARIS (Alternatif Minim Titik Rawan)'
-        : `Jalur Utama (${r.hazardCount} Titik Rawan)`;
+        ? isPrimary
+          ? 'Rekomendasi NYARIS (Jalur Utama Teraman)'
+          : 'Rekomendasi NYARIS (Alternatif Minim Titik Rawan)'
+        : isPrimary
+          ? `Jalur Utama (${r.hazardCount} Titik Rawan)`
+          : `Jalur Alternatif (${r.hazardCount} Titik Rawan)`;
       const badge = isRecommended
         ? r.hazardCount === 0
           ? 'Bebas Titik Rawan'
