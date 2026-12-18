@@ -206,7 +206,7 @@ function LaporFormContent() {
                 {feedback.ok && (
                   <button
                     type="button"
-                    onClick={() => router.push('/')}
+                    onClick={() => router.push('/map')}
                     className="mt-2 font-bold underline hover:text-emerald-950"
                   >
                     Lihat di Peta &amp; Rute &rarr;

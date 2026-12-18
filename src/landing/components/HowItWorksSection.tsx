@@ -1,0 +1,81 @@
+import { ScrollReveal } from './ScrollReveal';
+
+const WORKFLOW_STEPS = [
+  {
+    number: '01',
+    title: 'Search Destination',
+    description:
+      'Enter your starting point and destination, pick coordinates directly on the map, and select your travel mode.',
+  },
+  {
+    number: '02',
+    title: 'Explore Available Routes',
+    description:
+      'Review candidate paths generated for your trip, including alternative detours when a main corridor passes reported hazards.',
+  },
+  {
+    number: '03',
+    title: 'Understand Road Conditions',
+    description:
+      'Inspect verified crash, near-miss, and road hazard markers along each path alongside available traffic exposure context.',
+  },
+  {
+    number: '04',
+    title: 'Choose Your Route',
+    description:
+      'Compare route risk scores and hazard counts side by side so you can pick the path that fits your safety priorities.',
+  },
+];
+
+export function HowItWorksSection() {
+  return (
+    <section id="how-it-works" className="bg-[#F6F7F3] py-16 sm:py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <ScrollReveal>
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#4B5750]">
+              How It Works
+            </p>
+            <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.025em] text-[#102B25]">
+              From Search to a Safer Route Decision in Four Waypoints.
+            </h2>
+          </div>
+        </ScrollReveal>
+
+        <div className="relative mt-12">
+          {/* Desktop horizontal route track */}
+          <div
+            aria-hidden="true"
+            className="absolute left-4 right-4 top-5 hidden h-px bg-[#CFD6C9] lg:block"
+          />
+
+          <ol className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4 lg:gap-7">
+            {WORKFLOW_STEPS.map((step, idx) => (
+              <li key={step.number} className="relative">
+                <ScrollReveal delayMs={idx * 80}>
+                  <div className="flex items-start gap-4 lg:block">
+                    {/* Vertical connector on mobile */}
+                    <div className="relative flex flex-col items-center lg:block">
+                      <span className="relative z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#163D32] bg-[#F6F7F3] font-mono text-xs font-bold tabular-nums text-[#163D32]">
+                        {step.number}
+                      </span>
+                    </div>
+
+                    <div className="flex-1 pt-0.5 lg:pt-6">
+                      <h3 className="text-lg font-semibold leading-snug text-[#102B25]">
+                        {step.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[#4B5750]">
+                        {step.description}
+                      </p>
+                    </div>
+                  </div>
+                </ScrollReveal>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}

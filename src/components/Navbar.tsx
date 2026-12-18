@@ -1,11 +1,11 @@
-﻿'use client';
+'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Activity, AlertTriangle, BarChart3, House, ShieldCheck } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Peta', desktopLabel: 'Peta & Rute', icon: House },
+  { href: '/map', label: 'Peta', desktopLabel: 'Peta & Rute', icon: House },
   { href: '/lapor', label: 'Laporan', desktopLabel: 'Lapor Titik Rawan', icon: AlertTriangle },
   { href: '/exposure', label: 'Data', desktopLabel: 'Data Volume (CSV)', icon: Activity },
   { href: '/admin', label: 'Admin', desktopLabel: 'Moderasi & Analitik', icon: BarChart3 },
@@ -13,6 +13,7 @@ const NAV_ITEMS = [
 
 export function Navbar() {
   const pathname = usePathname();
+  if (pathname === '/') return null;
   return (
     <>
       <header className="sticky top-0 z-50 hidden border-b border-slate-200/70 bg-white/95 backdrop-blur-xl sm:block">

@@ -1,0 +1,101 @@
+/* Isolated styles for the NYARIS editorial landing page (/src/landing).
+ * Palette: Forest Green #163D32, Deep Green #102B25, Off White #F6F7F3,
+ * Light Gray #E7EAE4, Charcoal #202723, plus #C26D1F hazard accent. */
+
+.nyaris-landing-root {
+  --ny-forest: #163d32;
+  --ny-deep: #102b25;
+  --ny-paper: #f6f7f3;
+  --ny-stone: #e7eae4;
+  --ny-ink: #202723;
+  --ny-muted: #4b5750;
+  --ny-hazard: #c26d1f;
+
+  background-color: var(--ny-paper);
+  color: var(--ny-ink);
+  min-height: 100%;
+  overflow-x: clip;
+}
+
+/* Cancel the mobile bottom padding reserved by RootLayout for the app bottom nav,
+ * which is hidden on '/'. Keeps src/app/layout.tsx untouched. */
+@media (max-width: 639px) {
+  .nyaris-landing-root {
+    margin-bottom: -4rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.nyaris-landing-root) {
+    scroll-behavior: smooth;
+  }
+}
+
+.nyaris-landing-root a,
+.nyaris-landing-root button {
+  cursor: pointer;
+}
+
+.nyaris-landing-root a:focus-visible,
+.nyaris-landing-root button:focus-visible {
+  outline: 2px solid var(--ny-forest);
+  outline-offset: 3px;
+}
+
+.nyaris-landing-root .ny-dark-surface a:focus-visible,
+.nyaris-landing-root .ny-dark-surface button:focus-visible {
+  outline-color: var(--ny-paper);
+}
+
+/* Scroll reveal driven by IntersectionObserver; visible immediately if JS/motion disabled */
+.ny-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ny-reveal[data-visible='true'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Hero route path draw animation (runs once on load, not looping) */
+.ny-route-draw {
+  stroke-dasharray: 560;
+  stroke-dashoffset: 560;
+  animation: ny-draw-route 1.35s cubic-bezier(0.22, 1, 0.36, 1) 150ms forwards;
+}
+
+.ny-route-draw-alt {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: ny-draw-route-alt 1.2s cubic-bezier(0.22, 1, 0.36, 1) 350ms forwards;
+}
+
+@keyframes ny-draw-route {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ny-draw-route-alt {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .ny-route-draw,
+  .ny-route-draw-alt {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+}
